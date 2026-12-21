@@ -1,0 +1,1937 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>採購清單・中日英對照圖鑑 | Shopping & Branch Directory</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Noto Sans TC, Noto Sans JP, Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans TC"', '"Noto Sans JP"', 'Inter', 'sans-serif'],
+          },
+          colors: {
+            washi: '#fafaf9',
+            ink: '#1c1917',
+            stoneSoft: '#f5f5f4',
+            sage: '#059669',
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body {
+      background-color: #fafaf9;
+      color: #1c1917;
+      -webkit-font-smoothing: antialiased;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    /* Smooth card lift */
+    .catalog-card {
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    .catalog-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 28px -8px rgba(28, 25, 23, 0.1);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Toast / Message Box (no alert/confirm) -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-[100] flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Header & Action Bar -->
+  <header class="sticky top-0 z-40 bg-[#fafaf9]/90 backdrop-blur-md border-b border-stone-200/80">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+          <div class="flex flex-wrap items-center gap-2.5">
+          <button
+            id="fav-filter-btn"
+            onclick="toggleFavoritesFilter()"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white border border-stone-200 hover:bg-rose-50 hover:border-rose-200 text-stone-700 text-xs sm:text-sm font-medium transition cursor-pointer"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-rose-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
+            </svg>
+            <span>我的最愛 (<span id="fav-count">0</span>)</span>
+          </button>
+          <button
+            onclick="openNotesDrawer()"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white border border-stone-200 hover:bg-amber-50 hover:border-amber-200 text-stone-700 text-xs sm:text-sm font-medium transition cursor-pointer"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-amber-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+            </svg>
+            <span>個人筆記</span>
+          </button>
+          <button
+            id="share-room-btn"
+            onclick="openShareModal()"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white border border-stone-200 hover:bg-sky-50 hover:border-sky-200 text-stone-700 text-xs sm:text-sm font-medium transition cursor-pointer"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-sky-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
+            </svg>
+            <span id="share-room-label">多人分享</span>
+          </button>
+          <button
+            onclick="openAddModal()"
+            class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-stone-900 hover:bg-stone-800 active:scale-[0.98] text-white text-sm font-medium shadow-sm transition cursor-pointer"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+            </svg>
+            <span>+ 新增素材（網址 / 圖片）</span>
+          </button>
+          <button
+            onclick="resetToDefaultConfirm()"
+            title="還原預設清單"
+            class="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-white border border-stone-200 hover:bg-stone-100 text-stone-600 text-xs font-medium transition cursor-pointer"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            <span class="hidden sm:inline">重設範例</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Search & Distance Base Location Bar -->
+      <div class="mt-4 flex flex-col sm:flex-row gap-3">
+        <!-- Search Input -->
+        <div class="relative flex-1">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+          </svg>
+          <input
+            id="search-input"
+            type="text"
+            placeholder="搜尋中 / 日 / 英 品牌、品項、分店或備註..."
+            oninput="renderCards()"
+            class="w-full pl-10 pr-9 py-2.5 rounded-xl bg-white border border-stone-200 text-sm text-stone-800 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-stone-900/15 focus:border-stone-400 transition"
+          />
+          <button
+            id="clear-search-btn"
+            onclick="clearSearch()"
+            class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-600 cursor-pointer"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+
+        <!-- Distance Filter Select -->
+        <div class="flex items-center gap-2 shrink-0">
+          <div class="relative flex items-center bg-white border border-stone-200 rounded-xl px-3 py-2 text-sm">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-emerald-600 mr-1.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+            </svg>
+            <label for="base-location-select" class="sr-only">基準位置</label>
+            <select
+              id="base-location-select"
+              onchange="onBaseLocationChange()"
+              class="bg-transparent text-stone-700 font-medium text-xs sm:text-sm focus:outline-none cursor-pointer pr-1"
+            >
+              <option value="shinjuku">基準：新宿站</option>
+              <option value="shibuya">基準：澀谷站</option>
+              <option value="taipei">基準：台北車站</option>
+              <option value="gps">使用目前位置</option>
+            </select>
+          </div>
+
+          <div class="relative flex items-center bg-white border border-stone-200 rounded-xl px-3 py-2 text-sm">
+            <label for="distance-filter" class="sr-only">距離篩選</label>
+            <select
+              id="distance-filter"
+              onchange="renderCards()"
+              class="bg-transparent text-stone-700 font-medium text-xs sm:text-sm focus:outline-none cursor-pointer"
+            >
+              <option value="all">全部距離</option>
+              <option value="1">1 km 以內</option>
+              <option value="3">3 km 以內</option>
+              <option value="5">5 km 以內</option>
+              <option value="10">10 km 以內</option>
+              <option value="unspecified">未指定</option>
+            </select>
+          </div>
+
+          <div class="relative flex items-center bg-white border border-stone-200 rounded-xl px-3 py-2 text-sm">
+            <label for="sort-select" class="sr-only">排列順序</label>
+            <select
+              id="sort-select"
+              onchange="renderCards()"
+              class="bg-transparent text-stone-700 font-medium text-xs sm:text-sm focus:outline-none cursor-pointer"
+            >
+              <option value="default">排序：預設（依加入日期）</option>
+              <option value="distance">排序：依距離（近→遠）</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Category Filter Pills -->
+      <div class="mt-3 flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+        <span class="text-xs font-medium text-stone-400 shrink-0 mr-1">類別：</span>
+        <div id="category-pills" class="flex items-center gap-2">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+    <!-- Status Summary Bar -->
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-5">
+      <div class="text-sm text-stone-600">
+        共顯示 <span id="visible-count" class="font-bold text-stone-900">0</span> 筆項目
+        <span id="filter-hint" class="text-xs text-stone-400 ml-1"></span>
+      </div>
+      <div class="flex items-center gap-3 text-xs text-stone-500">
+        <span class="inline-flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-amber-500"></span> 待解析素材 (<span id="pending-count">0</span>)
+        </span>
+        <span class="inline-flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-indigo-500"></span> 範例資料 (<span id="demo-count">0</span>)
+        </span>
+        <span class="inline-flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-emerald-500"></span> 已建立 (<span id="custom-count">0</span>)
+        </span>
+      </div>
+    </div>
+
+    <!-- Cards Grid -->
+    <div id="cards-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+      <!-- Cards populated by JS -->
+    </div>
+
+    <!-- Empty State -->
+    <div id="empty-state" class="hidden py-20 text-center">
+      <div class="w-16 h-16 mx-auto rounded-2xl bg-stone-100 text-stone-400 flex items-center justify-center mb-4">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+        </svg>
+      </div>
+      <h3 class="text-base font-semibold text-stone-800">找不到符合條件的項目</h3>
+      <p class="text-sm text-stone-500 mt-1">請嘗試調整搜尋關鍵字、類別或距離篩選條件。</p>
+      <button onclick="clearAllFilters()" class="mt-4 px-4 py-2 rounded-xl bg-stone-900 text-white text-sm font-medium hover:bg-stone-800 transition cursor-pointer">
+        清除所有篩選
+      </button>
+    </div>
+  </main>
+
+  <!-- Footer -->
+  <footer class="border-t border-stone-200/80 bg-white py-5 mt-10">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-stone-400">
+      <p id="sync-status-text">採購清單・中日英對照圖鑑｜正在連線雲端同步...</p>
+      <p>支援跨裝置同步、我的最愛、個人旅遊筆記與 AI 輔助解析</p>
+    </div>
+  </footer>
+
+  <!-- Floating Selection Bar for Personal Notes -->
+  <div id="selection-bar" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-40 bg-stone-900 text-white px-5 py-3 rounded-2xl shadow-2xl flex items-center gap-4 text-xs sm:text-sm">
+    <span>已勾選 <strong id="selected-count">0</strong> 張卡片</span>
+    <button onclick="openNotesModalForSelected()" class="px-3.5 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-stone-900 font-bold transition cursor-pointer">
+      加入個人筆記
+    </button>
+    <button onclick="clearSelection()" class="text-stone-300 hover:text-white transition cursor-pointer">
+      取消勾選
+    </button>
+  </div>
+
+  <!-- Personal Notes Modal / Quick Reference -->
+  <div id="notes-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-900/50 backdrop-blur-sm">
+    <div class="bg-white rounded-2xl shadow-2xl border border-stone-200 w-full max-w-2xl max-h-[88vh] flex flex-col overflow-hidden">
+      <div class="px-6 py-4 border-b border-stone-100 flex items-center justify-between bg-amber-50/70">
+        <div>
+          <h2 class="text-base font-bold text-stone-900">個人旅遊筆記</h2>
+          <p class="text-xs text-stone-500 mt-0.5">點擊卡片可展開瀏覽完整資訊、拖移把手改變排序，並可直接打字紀錄</p>
+        </div>
+        <button onclick="closeNotesModal()" class="p-1.5 rounded-lg text-stone-400 hover:text-stone-700 hover:bg-stone-200/70 transition cursor-pointer">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <div class="p-5 overflow-y-auto flex-1 space-y-4">
+        <div id="notes-editor-section" class="hidden bg-amber-50 border border-amber-200/80 rounded-xl p-4 space-y-2.5">
+          <div class="text-xs font-semibold text-amber-900">批次新增筆記至已勾選的 <span id="notes-selected-count">0</span> 張卡片：</div>
+          <textarea id="batch-note-input" rows="2" placeholder="例如：記得帶護照免稅、下午 3 點前去買比較有貨..." class="w-full px-3 py-2 rounded-xl bg-white border border-amber-200 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400/40 resize-none"></textarea>
+          <div class="flex justify-end gap-2">
+            <button onclick="saveBatchNote()" class="px-4 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold transition cursor-pointer">儲存筆記</button>
+          </div>
+        </div>
+        <div id="notes-list-container" class="space-y-3">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add / Edit Item & AI Auto-Parse Modal -->
+  <div id="item-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-900/50 backdrop-blur-sm">
+    <div class="bg-white rounded-2xl shadow-2xl border border-stone-200 w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
+      <!-- Modal Header -->
+      <div class="px-6 py-4 border-b border-stone-100 flex items-center justify-between bg-stone-50/80">
+        <h2 id="modal-title" class="text-base font-bold text-stone-900">新增素材（網址 / 圖片自動新增）</h2>
+        <button type="button" onclick="closeModal()" class="p-1.5 rounded-lg text-stone-400 hover:text-stone-700 hover:bg-stone-200/70 transition cursor-pointer">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Modal Scrollable Body -->
+      <div class="p-6 overflow-y-auto flex-1 space-y-5">
+        <!-- Import Tabs -->
+        <div class="space-y-3">
+          <div class="flex flex-wrap gap-2 p-1 bg-stone-100 rounded-xl w-fit">
+            <button type="button" id="tab-url" onclick="switchImportTab('url')" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-stone-900 text-white transition cursor-pointer">
+              1. 貼上網址 (URL)
+            </button>
+            <button type="button" id="tab-text" onclick="switchImportTab('text')" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-stone-600 hover:bg-stone-200/70 transition cursor-pointer">
+              2. 貼文內文 / 關鍵字
+            </button>
+            <button type="button" id="tab-image" onclick="switchImportTab('image')" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-stone-600 hover:bg-stone-200/70 transition cursor-pointer">
+              3. 上傳圖片 (Vision)
+            </button>
+          </div>
+
+          <!-- URL Panel -->
+          <div id="panel-url" class="space-y-1.5">
+            <label for="input-source-url" class="block text-xs font-medium text-stone-600">來源網址（如 Threads / IG / 部落格連結）</label>
+            <input
+              id="input-source-url"
+              type="url"
+              placeholder="https://www.threads.com/..."
+              class="w-full px-3.5 py-2 rounded-xl bg-stone-50 border border-stone-200 text-sm focus:outline-none focus:ring-2 focus:ring-stone-900/15"
+            />
+            <p class="text-[11px] text-amber-700">提示：社群平台（如 Threads / IG）有反爬蟲限制，若僅靠網址無法讀取，請同步補充「貼文內文」或「上傳截圖」。</p>
+          </div>
+
+          <!-- Text Panel -->
+          <div id="panel-text" class="hidden space-y-1.5">
+            <label for="input-raw-text" class="block text-xs font-medium text-stone-600">貼文內文 / 商品關鍵字</label>
+            <textarea
+              id="input-raw-text"
+              rows="3"
+              placeholder="貼上推薦貼文的文字、品牌名稱或品項關鍵字..."
+              class="w-full px-3.5 py-2 rounded-xl bg-stone-50 border border-stone-200 text-sm focus:outline-none focus:ring-2 focus:ring-stone-900/15 resize-none"
+            ></textarea>
+          </div>
+
+          <!-- Image Upload Panel -->
+          <div id="panel-image" class="hidden space-y-2">
+            <label class="block text-xs font-medium text-stone-600">上傳商品照片或貼文截圖（自動壓縮）</label>
+            <label for="image-file-input" class="block border-2 border-dashed border-stone-300 hover:border-stone-500 rounded-xl p-5 text-center cursor-pointer transition bg-stone-50/60">
+              <div id="upload-placeholder" class="text-xs text-stone-500">
+                點擊選擇圖片或截圖（支援 JPG / PNG / WebP）
+              </div>
+              <div id="upload-preview-wrap" class="hidden space-y-2">
+                <img id="upload-preview-img" src="" alt="預覽圖片" class="max-h-40 mx-auto rounded-lg object-contain border border-stone-200" />
+                <button type="button" onclick="event.preventDefault(); clearUploadedImage();" class="text-xs text-red-600 hover:underline cursor-pointer">移除圖片</button>
+              </div>
+            </label>
+            <input id="image-file-input" type="file" accept="image/*" onchange="handleImageUpload(event)" class="hidden" />
+          </div>
+
+          <!-- AI Auto-Parse Button & Status -->
+          <div class="pt-1 space-y-2.5">
+            <button
+              type="button"
+              id="ai-parse-btn"
+              onclick="runAiAutoParse()"
+              class="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white text-xs sm:text-sm font-semibold shadow-sm transition cursor-pointer"
+            >
+              ✨ AI 連網搜尋查證並自動填入表單
+            </button>
+
+            <div class="flex flex-wrap items-center gap-2 text-[11px]">
+              <span id="step-1" class="px-2.5 py-1 rounded-full bg-stone-100 text-stone-400">1. 讀取素材</span>
+              <span class="text-stone-300">→</span>
+              <span id="step-2" class="px-2.5 py-1 rounded-full bg-stone-100 text-stone-400">2. 連網搜尋查證</span>
+              <span class="text-stone-300">→</span>
+              <span id="step-3" class="px-2.5 py-1 rounded-full bg-stone-100 text-stone-400">3. 填入對照表單</span>
+            </div>
+
+            <div id="ai-status-text" class="text-xs text-stone-600 min-h-[1rem]"></div>
+
+            <div id="grounding-sources-box" class="hidden bg-indigo-50/70 border border-indigo-100 rounded-xl p-3 text-xs text-indigo-900">
+              <div class="font-semibold mb-1">Google 搜尋查證來源：</div>
+              <ul id="grounding-sources-list" class="list-disc pl-4 space-y-0.5"></ul>
+            </div>
+          </div>
+        </div>
+
+        <hr class="border-stone-200" />
+
+        <!-- Manual Edit / Result Form -->
+        <form id="item-form" onsubmit="saveItem(event)" class="space-y-4">
+          <input type="hidden" id="edit-item-id" />
+          <input type="hidden" id="edit-item-status" value="custom" />
+          <input type="hidden" id="form-lat" />
+          <input type="hidden" id="form-lng" />
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="form-category" class="block text-xs font-medium text-stone-600 mb-1">類別</label>
+              <select id="form-category" class="w-full px-3 py-2 rounded-xl bg-stone-50 border border-stone-200 text-sm">
+                <option value="藥妝">藥妝</option>
+                <option value="伴手禮">伴手禮</option>
+                <option value="美食">美食</option>
+                <option value="雜貨">雜貨</option>
+                <option value="服飾">服飾</option>
+                <option value="其他">其他</option>
+              </select>
+            </div>
+            <div>
+              <label for="form-distance" class="block text-xs font-medium text-stone-600 mb-1">預估距離（km，選填）</label>
+              <input id="form-distance" type="number" step="0.1" min="0" placeholder="例如：1.2" class="w-full px-3 py-2 rounded-xl bg-stone-50 border border-stone-200 text-sm" />
+            </div>
+          </div>
+
+          <div>
+            <label for="form-image-url" class="block text-xs font-medium text-stone-600 mb-1">商品圖片網址（選填，若已上傳圖片將優先使用）</label>
+            <input id="form-image-url" type="url" placeholder="https://..." class="w-full px-3 py-2 rounded-xl bg-stone-50 border border-stone-200 text-sm" />
+          </div>
+
+          <!-- Brand Trilingual -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div>
+              <label for="form-brand-zh" class="block text-xs font-medium text-stone-600 mb-1">品牌（中文）</label>
+              <input id="form-brand-zh" type="text" placeholder="品牌名稱" class="w-full px-3 py-2 rounded-xl bg-stone-50 border border-stone-200 text-sm" />
+            </div>
+            <div>
+              <label for="form-brand-ja" class="block text-xs font-medium text-stone-600 mb-1">ブランド（日文）</label>
+              <input id="form-brand-ja" type="text" placeholder="日本語名" class="w-full px-3 py-2 rounded-xl bg-stone-50 border border-stone-200 text-sm" />
+            </div>
+            <div>
+              <label for="form-brand-en" class="block text-xs font-medium text-stone-600 mb-1">Brand（英文）</label>
+              <input id="form-brand-en" type="text" placeholder="English Name" class="w-full px-3 py-2 rounded-xl bg-stone-50 border border-stone-200 text-sm" />
+            </div>
+          </div>
+
+          <!-- Item Trilingual -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div>
+              <label for="form-item-zh" class="block text-xs font-medium text-stone-600 mb-1">品項（中文）</label>
+              <input id="form-item-zh" type="text" placeholder="品項名稱" class="w-full px-3 py-2 rounded-xl bg-stone-50 border border-stone-200 text-sm" />
+            </div>
+            <div>
+              <label for="form-item-ja" class="block text-xs font-medium text-stone-600 mb-1">商品名（日文）</label>
+              <input id="form-item-ja" type="text" placeholder="日本語名" class="w-full px-3 py-2 rounded-xl bg-stone-50 border border-stone-200 text-sm" />
+            </div>
+            <div>
+              <label for="form-item-en" class="block text-xs font-medium text-stone-600 mb-1">Item（英文）</label>
+              <input id="form-item-en" type="text" placeholder="English Name" class="w-full px-3 py-2 rounded-xl bg-stone-50 border border-stone-200 text-sm" />
+            </div>
+          </div>
+
+          <div>
+            <label for="form-desc" class="block text-xs font-medium text-stone-600 mb-1">中文說明</label>
+            <textarea id="form-desc" rows="2" placeholder="輸入商品特色或介紹..." class="w-full px-3 py-2 rounded-xl bg-stone-50 border border-stone-200 text-sm resize-none"></textarea>
+          </div>
+
+          <div>
+            <label for="form-recommend" class="block text-xs font-medium text-stone-600 mb-1">推薦購買項目</label>
+            <input id="form-recommend" type="text" placeholder="例如：原味 5 入裝、限定抹茶口味" class="w-full px-3 py-2 rounded-xl bg-stone-50 border border-stone-200 text-sm" />
+          </div>
+
+          <!-- Branch Trilingual -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div>
+              <label for="form-branch-zh" class="block text-xs font-medium text-stone-600 mb-1">分店（中文）</label>
+              <input id="form-branch-zh" type="text" placeholder="分店名稱" class="w-full px-3 py-2 rounded-xl bg-stone-50 border border-stone-200 text-sm" />
+            </div>
+            <div>
+              <label for="form-branch-ja" class="block text-xs font-medium text-stone-600 mb-1">店舗（日文）</label>
+              <input id="form-branch-ja" type="text" placeholder="店舗名・住所" class="w-full px-3 py-2 rounded-xl bg-stone-50 border border-stone-200 text-sm" />
+            </div>
+            <div>
+              <label for="form-branch-en" class="block text-xs font-medium text-stone-600 mb-1">Branch（英文）</label>
+              <input id="form-branch-en" type="text" placeholder="Store Name" class="w-full px-3 py-2 rounded-xl bg-stone-50 border border-stone-200 text-sm" />
+            </div>
+          </div>
+
+          <div>
+            <label for="form-maps-query" class="block text-xs font-medium text-stone-600 mb-1">Google Maps 搜尋關鍵字</label>
+            <input id="form-maps-query" type="text" placeholder="例如：PRESS BUTTER SAND 新宿ルミネエスト店" class="w-full px-3 py-2 rounded-xl bg-stone-50 border border-stone-200 text-sm" />
+          </div>
+
+          <div class="pt-2 flex justify-end gap-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border border-stone-200 text-stone-600 text-sm font-medium hover:bg-stone-100 transition cursor-pointer">
+              取消
+            </button>
+            <button type="submit" class="px-5 py-2 rounded-xl bg-stone-900 hover:bg-stone-800 text-white text-sm font-semibold transition cursor-pointer">
+              儲存到圖鑑
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Embedded Map Preview Modal -->
+  <div id="map-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-900/50 backdrop-blur-sm">
+    <div class="bg-white rounded-2xl shadow-2xl border border-stone-200 w-full max-w-2xl overflow-hidden flex flex-col">
+      <div class="px-6 py-4 border-b border-stone-100 flex items-center justify-between bg-stone-50/80">
+        <div class="min-w-0">
+          <h3 id="map-modal-title" class="text-sm font-bold text-stone-900 truncate">分店位置</h3>
+          <p id="map-modal-subtitle" class="text-xs text-stone-500 truncate"></p>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <a id="map-external-link" href="#" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium transition">
+            開啟 Google Maps
+          </a>
+          <button type="button" onclick="closeMapModal()" class="p-1.5 rounded-lg text-stone-400 hover:text-stone-700 hover:bg-stone-200/70 transition cursor-pointer">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+      </div>
+      <div class="w-full h-80 sm:h-96 bg-stone-100">
+        <iframe id="map-iframe" src="" class="w-full h-full border-0" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+      </div>
+    </div>
+  </div>
+
+  <!-- Multi-User Share & Room Collaboration Modal -->
+  <div id="share-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-900/50 backdrop-blur-sm">
+    <div class="bg-white rounded-2xl shadow-2xl border border-stone-200 w-full max-w-md overflow-hidden flex flex-col">
+      <div class="px-6 py-4 border-b border-stone-100 flex items-center justify-between bg-sky-50/80">
+        <div>
+          <h3 class="text-base font-bold text-stone-900">多人連線與分享</h3>
+          <p class="text-xs text-stone-500 mt-0.5">輸入相同的房間代碼或分享連結，即可即時共同編輯清單</p>
+        </div>
+        <button type="button" onclick="closeShareModal()" class="p-1.5 rounded-lg text-stone-400 hover:text-stone-700 hover:bg-stone-200/70 transition cursor-pointer">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <div class="p-6 space-y-5">
+        <!-- Current Status & Full User ID -->
+        <div class="bg-stone-50 border border-stone-200 rounded-xl p-3.5 space-y-1.5 text-xs">
+          <div class="flex items-center justify-between">
+            <span class="font-semibold text-stone-600">目前模式</span>
+            <span id="current-room-badge" class="px-2 py-0.5 rounded-full bg-stone-200 text-stone-700 font-semibold">個人模式</span>
+          </div>
+          <div class="text-stone-500 break-all">
+            <span class="font-semibold text-stone-600">你的 ID：</span>
+            <span id="display-user-id" class="font-mono text-[11px]">連線中...</span>
+          </div>
+        </div>
+
+        <!-- Join / Create Room -->
+        <div class="space-y-2">
+          <label for="room-code-input" class="block text-xs font-semibold text-stone-700">共享房間代碼（英數字）</label>
+          <div class="flex gap-2">
+            <input
+              id="room-code-input"
+              type="text"
+              placeholder="例如：TOKYO2026"
+              class="flex-1 px-3 py-2 rounded-xl bg-stone-50 border border-stone-200 text-sm font-mono uppercase focus:outline-none focus:ring-2 focus:ring-sky-500/30"
+            />
+            <button
+              type="button"
+              onclick="joinOrCreateRoom()"
+              class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold transition cursor-pointer shrink-0"
+            >
+              加入 / 建立
+            </button>
+          </div>
+          <div class="flex items-center justify-between pt-1">
+            <button
+              type="button"
+              onclick="createRandomRoom()"
+              class="text-xs text-sky-700 hover:underline font-medium cursor-pointer"
+            >
+              + 自動產生新房間代碼
+            </button>
+            <button
+              type="button"
+              id="leave-room-btn"
+              onclick="leaveRoomToPrivate()"
+              class="hidden text-xs text-rose-600 hover:underline font-medium cursor-pointer"
+            >
+              切回個人模式
+            </button>
+          </div>
+        </div>
+
+        <!-- Share Link Copy Box -->
+        <div id="share-link-box" class="hidden space-y-2 pt-2 border-t border-stone-100">
+          <label class="block text-xs font-semibold text-stone-700">分享給旅伴的連結</label>
+          <div class="flex gap-2">
+            <input
+              id="share-link-input"
+              type="text"
+              readonly
+              class="flex-1 px-3 py-2 rounded-xl bg-stone-100 border border-stone-200 text-xs text-stone-600 font-mono"
+            />
+            <button
+              type="button"
+              onclick="copyShareLink()"
+              class="px-3.5 py-2 rounded-xl bg-stone-900 hover:bg-stone-800 text-white text-xs font-semibold transition cursor-pointer shrink-0"
+            >
+              複製連結
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, deleteDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+    let db = null;
+    let auth = null;
+    let currentUserId = null;
+    let currentRoomId = null;
+    let activeUnsubscribe = null;
+
+    function getActiveCollectionRef() {
+      if (!db || !currentUserId) return null;
+      if (currentRoomId) {
+        return collection(db, 'artifacts', appId, 'public', 'data', `rooms_${currentRoomId}`);
+      }
+      return collection(db, 'artifacts', appId, 'users', currentUserId, 'items');
+    }
+
+    function getActiveDocRef(itemId) {
+      if (!db || !currentUserId) return null;
+      if (currentRoomId) {
+        return doc(db, 'artifacts', appId, 'public', 'data', `rooms_${currentRoomId}`, itemId);
+      }
+      return doc(db, 'artifacts', appId, 'users', currentUserId, 'items', itemId);
+    }
+
+    // Expose cloud helpers to window so existing inline handlers work seamlessly
+    window.cloudSaveItem = async (item) => {
+      const ref = getActiveDocRef(item.id);
+      if (!ref) return;
+      try {
+        await setDoc(ref, item);
+      } catch (e) {
+        console.error('Cloud save failed:', e);
+      }
+    };
+
+    window.cloudDeleteItem = async (id) => {
+      const ref = getActiveDocRef(id);
+      if (!ref) return;
+      try {
+        await deleteDoc(ref);
+      } catch (e) {
+        console.error('Cloud delete failed:', e);
+      }
+    };
+
+    function subscribeActiveCollection() {
+      if (activeUnsubscribe) {
+        activeUnsubscribe();
+        activeUnsubscribe = null;
+      }
+      const colRef = getActiveCollectionRef();
+      if (!colRef) return;
+
+      const statusEl = document.getElementById('sync-status-text');
+      const roomLabel = document.getElementById('share-room-label');
+      const roomBadge = document.getElementById('current-room-badge');
+      const leaveBtn = document.getElementById('leave-room-btn');
+      const shareBox = document.getElementById('share-link-box');
+      const shareInput = document.getElementById('share-link-input');
+
+      if (currentRoomId) {
+        if (statusEl) statusEl.textContent = `採購清單・中日英對照圖鑑｜多人同步中（房間：${currentRoomId}）`;
+        if (roomLabel) roomLabel.textContent = `房間：${currentRoomId}`;
+        if (roomBadge) {
+          roomBadge.textContent = `多人共享：${currentRoomId}`;
+          roomBadge.className = 'px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 font-semibold';
+        }
+        if (leaveBtn) leaveBtn.classList.remove('hidden');
+        if (shareBox && shareInput) {
+          const shareUrl = `${window.location.origin}${window.location.pathname}?room=${encodeURIComponent(currentRoomId)}`;
+          shareInput.value = shareUrl;
+          shareBox.classList.remove('hidden');
+        }
+      } else {
+        if (statusEl) statusEl.textContent = '採購清單・中日英對照圖鑑｜已開啟跨裝置雲端同步（個人模式）';
+        if (roomLabel) roomLabel.textContent = '多人分享';
+        if (roomBadge) {
+          roomBadge.textContent = '個人模式';
+          roomBadge.className = 'px-2 py-0.5 rounded-full bg-stone-200 text-stone-700 font-semibold';
+        }
+        if (leaveBtn) leaveBtn.classList.add('hidden');
+        if (shareBox) shareBox.classList.add('hidden');
+      }
+
+      activeUnsubscribe = onSnapshot(
+        colRef,
+        (snapshot) => {
+          if (snapshot.empty) {
+            if (!currentRoomId && Array.isArray(window.items) && window.items.length > 0) {
+              window.items.forEach((it) => window.cloudSaveItem(it));
+            } else if (currentRoomId && Array.isArray(window.items)) {
+              window.items.forEach((it) => window.cloudSaveItem(it));
+            }
+            return;
+          }
+          const cloudItems = [];
+          snapshot.forEach((d) => cloudItems.push(d.data()));
+          window.applyCloudItems(cloudItems);
+        },
+        (err) => {
+          console.error('Snapshot error:', err);
+        }
+      );
+    }
+
+    window.switchCloudRoom = (roomCode) => {
+      const cleaned = (roomCode || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+      currentRoomId = cleaned || null;
+      subscribeActiveCollection();
+    };
+
+    async function initCloudSync() {
+      const statusEl = document.getElementById('sync-status-text');
+      try {
+        const firebaseConfig = {
+          apiKey: "AIzaSyDkvJ6oF-2jO6o9ggbWwZ1lYXW1VepB7GM",
+          authDomain: "shopping-ai-proxy.firebaseapp.com",
+          projectId: "shopping-ai-proxy",
+          storageBucket: "shopping-ai-proxy.firebasestorage.app",
+          messagingSenderId: "719892348246",
+          appId: "1:719892348246:web:ed14216e7f5f38a6daaaf7",
+          measurementId: "G-XRSXHDQ9M8"
+        };
+        const app = initializeApp(firebaseConfig);
+        db = getFirestore(app);
+        auth = getAuth(app);
+
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+
+        const user = auth.currentUser;
+        if (!user) return;
+        currentUserId = user.uid;
+
+        const uidEl = document.getElementById('display-user-id');
+        if (uidEl) uidEl.textContent = currentUserId;
+
+        // Check URL parameter ?room=XXXX
+        const urlParams = new URLSearchParams(window.location.search);
+        const roomParam = urlParams.get('room');
+        if (roomParam) {
+          currentRoomId = roomParam.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+          const roomInput = document.getElementById('room-code-input');
+          if (roomInput) roomInput.value = currentRoomId;
+        }
+
+        subscribeActiveCollection();
+      } catch (e) {
+        if (statusEl) statusEl.textContent = '採購清單・中日英對照圖鑑｜雲端同步暫時無法連線';
+      }
+    }
+
+    initCloudSync();
+  </script>
+
+  <script>
+    // Constants & Categories
+    const STORAGE_KEY = 'shopping_catalog_v1';
+    const WORKER_API_URL = 'https://shopping-ai-proxy.a3404628.workers.dev/';
+    const CATEGORIES = ['全部', '藥妝', '伴手禮', '美食', '雜貨', '服飾', '其他', '待解析素材'];
+
+    // Reference base coordinates for Haversine distance calculation
+    const BASE_COORDS = {
+      shinjuku: { lat: 35.6896, lng: 139.7006, label: '新宿站' },
+      shibuya: { lat: 35.6580, lng: 139.7016, label: '澀谷站' },
+      taipei: { lat: 25.0478, lng: 121.5170, label: '台北車站' },
+    };
+    let userGpsCoords = null;
+
+    // Default initial items: 3 user Threads links (Pending) + 3 complete Demo cards
+    const DEFAULT_ITEMS = [
+      {
+        id: 'pending-1',
+        status: 'pending',
+        category: '待解析素材',
+        sourceUrl: 'https://www.threads.com/@teresa__2730/post/DhLNrh9H1Rt',
+        imageUrl: 'https://placehold.co/600x400/f5f5f4/78716c?text=Pending+Threads+%231%0A%40teresa__2730',
+        brand: { zh: '待解析品牌 #1', ja: '未解析ブランド #1', en: 'Pending Brand #1 (@teresa__2730)' },
+        item: { zh: '待解析品項（來自 @teresa__2730）', ja: '未解析アイテム', en: 'Pending Item from Threads' },
+        description: '此卡片為您提供的第 1 個 Threads 素材連結。點擊「一鍵重新搜尋解析」或補上貼文截圖 / 關鍵字，即可透過 Google 搜尋查證並填入中日英資料與地圖。',
+        recommend: '待補上推薦購買項目',
+        branch: { zh: '待補上分店資訊', ja: '店舗情報未設定', en: 'Branch TBD' },
+        distanceKm: null,
+        lat: null,
+        lng: null,
+        mapsQuery: '',
+      },
+      {
+        id: 'pending-2',
+        status: 'pending',
+        category: '待解析素材',
+        sourceUrl: 'https://www.threads.com/@jiafuture_/post/DhKxi-akm1g',
+        imageUrl: 'https://placehold.co/600x400/f5f5f4/78716c?text=Pending+Threads+%232%0A%40jiafuture_',
+        brand: { zh: '待解析品牌 #2', ja: '未解析ブランド #2', en: 'Pending Brand #2 (@jiafuture_)' },
+        item: { zh: '待解析品項（來自 @jiafuture_）', ja: '未解析アイテム', en: 'Pending Item from Threads' },
+        description: '此卡片為您提供的第 2 個 Threads 素材連結。點擊「一鍵重新搜尋解析」或補上貼文截圖 / 關鍵字，即可透過 Google 搜尋查證並填入中日英資料與地圖。',
+        recommend: '待補上推薦購買項目',
+        branch: { zh: '待補上分店資訊', ja: '店舗情報未設定', en: 'Branch TBD' },
+        distanceKm: null,
+        lat: null,
+        lng: null,
+        mapsQuery: '',
+      },
+      {
+        id: 'pending-3',
+        status: 'pending',
+        category: '待解析素材',
+        sourceUrl: 'https://www.threads.com/@vivien.127/post/DhKXDGTE23_',
+        imageUrl: 'https://placehold.co/600x400/f5f5f4/78716c?text=Pending+Threads+%233%0A%40vivien.127',
+        brand: { zh: '待解析品牌 #3', ja: '未解析ブランド #3', en: 'Pending Brand #3 (@vivien.127)' },
+        item: { zh: '待解析品項（來自 @vivien.127）', ja: '未解析アイテム', en: 'Pending Item from Threads' },
+        description: '此卡片為您提供的第 3 個 Threads 素材連結。點擊「一鍵重新搜尋解析」或補上貼文截圖 / 關鍵字，即可透過 Google 搜尋查證並填入中日英資料與地圖。',
+        recommend: '待補上推薦購買項目',
+        branch: { zh: '待補上分店資訊', ja: '店舗情報未設定', en: 'Branch TBD' },
+        distanceKm: null,
+        lat: null,
+        lng: null,
+        mapsQuery: '',
+      },
+      {
+        id: 'demo-1',
+        status: 'demo',
+        category: '伴手禮',
+        sourceUrl: '',
+        imageUrl: 'https://placehold.co/600x400/fef3c7/92400e?text=Press+Butter+Sand%0A%E7%84%A6%E7%B3%96%E5%A5%B6%E6%B2%B9%E5%A4%BE%E5%BF%83%E9%A4%85',
+        brand: { zh: 'PRESS BUTTER SAND', ja: 'プレスバターサンド', en: 'PRESS BUTTER SAND' },
+        item: { zh: '焦糖奶油夾心餅乾', ja: 'バターサンド', en: 'Butter Sand Cookie' },
+        description: '雙層烤製酥脆餅乾包裹濃郁生奶油與微苦焦糖內餡，包裝極簡高雅，是非常受歡迎的東京車站必買伴手禮。',
+        recommend: '原味 5 入 / 9 入盒裝、期間限定的宇治抹茶或草莓口味',
+        branch: { zh: '新宿站 LUMINE EST 地下一樓店', ja: '新宿ルミネエスト店（東京都新宿区新宿3-38-1）', en: 'Shinjuku LUMINE EST B1F Store' },
+        distanceKm: 0.4,
+        lat: 35.6901,
+        lng: 139.7013,
+        mapsQuery: 'PRESS BUTTER SAND LUMINE EST Shinjuku',
+      },
+      {
+        id: 'demo-2',
+        status: 'demo',
+        category: '藥妝',
+        sourceUrl: '',
+        imageUrl: 'https://placehold.co/600x400/e0e7ff/3730a3?text=SHIRO+Fragrance%0A%E7%9A%82%E9%A6%99+%2F+%E7%99%BD%E8%8C%B6%E9%A6%99%E6%B0%B4',
+        brand: { zh: 'SHIRO', ja: 'シロ', en: 'SHIRO' },
+        item: { zh: '皂香 / 白茶香水', ja: 'サボン / ホワイトティー オードパルファン', en: 'Savon / White Tea Eau de Parfum' },
+        description: '來自北海道的自然系保養香氛品牌，味道清新柔和不刺鼻，適合日常通勤與喜歡乾淨木質花果調的族群。',
+        recommend: '白茶香水 40ml、皂香護手精華乳、限定金木犀系列',
+        branch: { zh: '澀谷 Hikarie ShinQs 1F 店', ja: '渋谷ヒカリエ ShinQs店（東京都渋谷区渋谷2-21-1）', en: 'Shibuya Hikarie ShinQs 1F' },
+        distanceKm: 3.8,
+        lat: 35.6590,
+        lng: 139.7036,
+        mapsQuery: 'SHIRO Shibuya Hikarie ShinQs',
+      },
+      {
+        id: 'demo-3',
+        status: 'demo',
+        category: '雜貨',
+        sourceUrl: '',
+        imageUrl: 'https://placehold.co/600x400/dcfce7/166534?text=LOFT+%E6%97%A5%E6%9C%AC%E9%9B%9C%E8%B2%A8%0A%E6%89%8B%E5%B8%B3+%2F+%E6%96%87%E5%85%B7',
+        brand: { zh: 'LOFT', ja: 'ロフト', en: 'LOFT' },
+        item: { zh: '日本設計手帳與質感文具', ja: '手帳・ステーショナリー', en: 'Japanese Planners & Stationery' },
+        description: '匯集各式日系話題文具、美妝雜貨與旅行收納小物，適合一次採購最新季節限定設計品項。',
+        recommend: 'ほぼ日手帳、FriXion 可擦色筆、旅行壓縮收納袋',
+        branch: { zh: '銀座 LOFT 旗艦店', ja: '銀座ロフト（東京都中央区銀座2-4-6）', en: 'Ginza LOFT Flagship Store' },
+        distanceKm: 6.5,
+        lat: 35.6736,
+        lng: 139.7661,
+        mapsQuery: 'Ginza LOFT Tokyo',
+      }
+    ];
+
+    // App State
+    let items = [];
+    window.items = items;
+    let activeCategory = '全部';
+    let showFavoritesOnly = false;
+    let selectedIds = new Set();
+    let expandedNoteIds = new Set();
+    let draggedNoteId = null;
+    let currentUploadedBase64 = '';
+    let currentUploadedMime = '';
+    let currentImportMode = 'url';
+
+    // Initialize App
+    function init() {
+      items = JSON.parse(JSON.stringify(DEFAULT_ITEMS)).map((i) => ({ ...i, favorite: false, note: '' }));
+      window.items = items;
+      renderCategoryPills();
+      renderCards();
+    }
+
+    window.applyCloudItems = (cloudItems) => {
+      items = cloudItems;
+      window.items = items;
+      renderCards();
+    };
+
+    function loadItemsFromStorage() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            items = parsed;
+            return;
+          }
+        }
+      } catch (e) {
+        // Fallback to default items if storage is unreadable
+      }
+      items = JSON.parse(JSON.stringify(DEFAULT_ITEMS));
+      saveItemsToStorage();
+    }
+
+    function saveItemsToStorage() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+      } catch (e) {
+        showToast('瀏覽器儲存空間已滿，建議減少大型圖片上傳', 'error');
+      }
+    }
+
+    // Haversine formula to calculate distance in km between two lat/lng points
+    function haversineKm(lat1, lng1, lat2, lng2) {
+      const toRad = (deg) => (deg * Math.PI) / 180;
+      const R = 6371;
+      const dLat = toRad(lat2 - lat1);
+      const dLng = toRad(lng2 - lng1);
+      const a =
+        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+        Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+        Math.sin(dLng / 2) * Math.sin(dLng / 2);
+      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+      return +(R * c).toFixed(1);
+    }
+
+    // Distance calculation using Haversine formula if coordinates exist
+    function getAdjustedDistance(item) {
+      const baseKey = document.getElementById('base-location-select').value;
+      const baseCoord = baseKey === 'gps' ? userGpsCoords : BASE_COORDS[baseKey];
+
+      if (item.lat != null && item.lng != null && baseCoord) {
+        return haversineKm(baseCoord.lat, baseCoord.lng, Number(item.lat), Number(item.lng));
+      }
+      if (item.distanceKm === null || item.distanceKm === undefined || item.distanceKm === '') {
+        return null;
+      }
+      return Number(item.distanceKm);
+    }
+
+    function onBaseLocationChange() {
+      const base = document.getElementById('base-location-select').value;
+      if (base === 'gps') {
+        if (navigator.geolocation) {
+          showToast('正在請求定位權限，請在瀏覽器提示中點選「允許」...', 'info');
+          navigator.geolocation.getCurrentPosition(
+            (pos) => {
+              userGpsCoords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+              showToast('已取得目前位置，已更新直線距離', 'success');
+              renderCards();
+            },
+            (err) => {
+              if (err && err.code === 1) {
+                showToast('定位權限被拒絕。請點選網址列左側鎖頭圖示 → 位置 → 允許，或在手機設定中開啟瀏覽器定位權限。', 'error');
+              } else {
+                showToast('無法取得定位，請確認裝置 GPS 已開啟或改用預設車站基準。', 'error');
+              }
+              renderCards();
+            },
+            { enableHighAccuracy: false, timeout: 10000 }
+          );
+          return;
+        } else {
+          showToast('此瀏覽器不支援定位功能', 'error');
+        }
+      }
+      renderCards();
+    }
+
+    // Category Pills
+    function renderCategoryPills() {
+      const container = document.getElementById('category-pills');
+      container.innerHTML = CATEGORIES.map((cat) => {
+        const isActive = cat === activeCategory;
+        return `
+          <button
+            onclick="selectCategory('${cat}')"
+            class="px-3.5 py-1.5 rounded-full text-xs font-semibold shrink-0 transition cursor-pointer ${
+              isActive
+                ? 'bg-stone-900 text-white shadow-sm'
+                : 'bg-white text-stone-600 border border-stone-200 hover:bg-stone-100'
+            }"
+          >
+            ${cat}
+          </button>
+        `;
+      }).join('');
+    }
+
+    function selectCategory(cat) {
+      activeCategory = cat;
+      renderCategoryPills();
+      renderCards();
+    }
+
+    function clearSearch() {
+      document.getElementById('search-input').value = '';
+      renderCards();
+    }
+
+    function clearAllFilters() {
+      activeCategory = '全部';
+      showFavoritesOnly = false;
+      document.getElementById('search-input').value = '';
+      document.getElementById('distance-filter').value = 'all';
+      const sortEl = document.getElementById('sort-select');
+      if (sortEl) sortEl.value = 'default';
+      updateFavFilterButton();
+      renderCategoryPills();
+      renderCards();
+    }
+
+    function toggleFavoritesFilter() {
+      showFavoritesOnly = !showFavoritesOnly;
+      updateFavFilterButton();
+      renderCards();
+    }
+
+    function updateFavFilterButton() {
+      const btn = document.getElementById('fav-filter-btn');
+      if (!btn) return;
+      if (showFavoritesOnly) {
+        btn.className = 'inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-rose-500 text-white border border-rose-500 text-xs sm:text-sm font-medium transition cursor-pointer shadow-sm';
+      } else {
+        btn.className = 'inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white border border-stone-200 hover:bg-rose-50 hover:border-rose-200 text-stone-700 text-xs sm:text-sm font-medium transition cursor-pointer';
+      }
+    }
+
+    function toggleFavorite(id) {
+      const item = items.find((i) => i.id === id);
+      if (!item) return;
+      item.favorite = !item.favorite;
+      if (window.cloudSaveItem) window.cloudSaveItem(item);
+      renderCards();
+      showToast(item.favorite ? '已加入我的最愛' : '已取消最愛', 'info');
+    }
+
+    function toggleSelectCard(id) {
+      if (selectedIds.has(id)) {
+        selectedIds.delete(id);
+      } else {
+        selectedIds.add(id);
+      }
+      updateSelectionBar();
+      renderCards();
+    }
+
+    function clearSelection() {
+      selectedIds.clear();
+      updateSelectionBar();
+      renderCards();
+    }
+
+    function updateSelectionBar() {
+      const bar = document.getElementById('selection-bar');
+      const countEl = document.getElementById('selected-count');
+      if (countEl) countEl.textContent = selectedIds.size;
+      if (bar) bar.classList.toggle('hidden', selectedIds.size === 0);
+    }
+
+    function openNotesDrawer() {
+      renderNotesList();
+      document.getElementById('notes-editor-section').classList.toggle('hidden', selectedIds.size === 0);
+      document.getElementById('notes-selected-count').textContent = selectedIds.size;
+      document.getElementById('notes-modal').classList.remove('hidden');
+    }
+
+    function openNotesModalForSelected() {
+      openNotesDrawer();
+      document.getElementById('batch-note-input').focus();
+    }
+
+    function closeNotesModal() {
+      document.getElementById('notes-modal').classList.add('hidden');
+    }
+
+    function saveBatchNote() {
+      const text = document.getElementById('batch-note-input').value.trim();
+      if (!text) {
+        showToast('請輸入筆記內容', 'error');
+        return;
+      }
+      selectedIds.forEach((id) => {
+        const item = items.find((i) => i.id === id);
+        if (item) {
+          item.note = item.note ? `${item.note}\n${text}` : text;
+          if (window.cloudSaveItem) window.cloudSaveItem(item);
+        }
+      });
+      document.getElementById('batch-note-input').value = '';
+      clearSelection();
+      renderNotesList();
+      document.getElementById('notes-editor-section').classList.add('hidden');
+      showToast('已儲存個人筆記', 'success');
+    }
+
+    function renderNotesList() {
+      const container = document.getElementById('notes-list-container');
+      const notedItems = items
+        .filter((i) => (i.note && i.note.trim()) || selectedIds.has(i.id))
+        .sort((a, b) => (a.noteOrder ?? 9999) - (b.noteOrder ?? 9999));
+
+      if (notedItems.length === 0) {
+        container.innerHTML = `<div class="text-center py-8 text-xs text-stone-400">目前尚無個人筆記，請先在清單中勾選卡片再加入筆記。</div>`;
+        return;
+      }
+
+      container.innerHTML = notedItems.map((item) => {
+        const isExpanded = expandedNoteIds.has(item.id);
+        const mapQuery = item.mapsQuery || item.branch?.ja || item.branch?.zh || item.branch?.en || '';
+        const googleMapsUrl = mapQuery ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapQuery)}` : '';
+        return `
+          <div
+            draggable="true"
+            ondragstart="handleNoteDragStart(event, '${item.id}')"
+            ondragover="handleNoteDragOver(event)"
+            ondrop="handleNoteDrop(event, '${item.id}')"
+            class="rounded-xl bg-stone-50 border border-stone-200 overflow-hidden transition"
+          >
+            <div class="px-3.5 py-2.5 flex items-center justify-between gap-2 bg-white border-b border-stone-100">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="cursor-grab active:cursor-grabbing text-stone-400 hover:text-stone-600 select-none text-sm" title="拖移改變順序">⋮⋮</span>
+                <button
+                  onclick="toggleNoteCardExpand('${item.id}')"
+                  class="text-left text-xs font-bold text-stone-900 truncate hover:text-indigo-700 transition cursor-pointer"
+                >
+                  ${escapeHtml(item.brand?.zh || '')}｜${escapeHtml(item.item?.zh || '')}
+                </button>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <button
+                  onclick="toggleNoteCardExpand('${item.id}')"
+                  class="text-[11px] text-indigo-600 hover:text-indigo-800 font-medium cursor-pointer"
+                >
+                  ${isExpanded ? '收合資訊' : '瀏覽資訊'}
+                </button>
+                <button onclick="clearItemNote('${item.id}')" class="text-[11px] text-stone-400 hover:text-red-600 cursor-pointer">清除</button>
+              </div>
+            </div>
+
+            ${isExpanded ? `
+              <div class="px-3.5 py-3 bg-indigo-50/40 border-b border-stone-200/70 text-xs text-stone-700 space-y-1.5">
+                <div><span class="font-semibold text-stone-500">品項（中/日/英）：</span>${escapeHtml(item.item?.zh || '-')} / ${escapeHtml(item.item?.ja || '-')} / ${escapeHtml(item.item?.en || '-')}</div>
+                ${item.description ? `<div><span class="font-semibold text-stone-500">說明：</span>${escapeHtml(item.description)}</div>` : ''}
+                ${item.recommend ? `<div class="text-emerald-800"><span class="font-semibold">★ 推薦購買：</span>${escapeHtml(item.recommend)}</div>` : ''}
+                ${item.branch?.zh ? `<div><span class="font-semibold text-stone-500">分店：</span>${escapeHtml(item.branch.zh)} ${item.branch?.ja ? `(${escapeHtml(item.branch.ja)})` : ''}</div>` : ''}
+                ${googleMapsUrl ? `<a href="${googleMapsUrl}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-emerald-700 font-semibold underline mt-1">開啟 Google Maps 導航</a>` : ''}
+              </div>
+            ` : ''}
+
+            <div class="p-3">
+              <textarea
+                rows="2"
+                placeholder="在此輸入個人筆記，離開輸入框會自動儲存..."
+                onblur="updateSingleNote('${item.id}', this.value)"
+                class="w-full px-2.5 py-1.5 rounded-lg bg-white border border-stone-200 text-xs text-stone-800 focus:outline-none focus:ring-2 focus:ring-amber-400/40 resize-y"
+              >${escapeHtml(item.note || '')}</textarea>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function toggleNoteCardExpand(id) {
+      if (expandedNoteIds.has(id)) {
+        expandedNoteIds.delete(id);
+      } else {
+        expandedNoteIds.add(id);
+      }
+      renderNotesList();
+    }
+
+    function updateSingleNote(id, newValue) {
+      const item = items.find((i) => i.id === id);
+      if (!item) return;
+      if ((item.note || '') === newValue) return;
+      item.note = newValue;
+      if (window.cloudSaveItem) window.cloudSaveItem(item);
+      renderCards();
+      showToast('筆記已自動儲存', 'success');
+    }
+
+    function handleNoteDragStart(event, id) {
+      draggedNoteId = id;
+      event.dataTransfer.effectAllowed = 'move';
+    }
+
+    function handleNoteDragOver(event) {
+      event.preventDefault();
+      event.dataTransfer.dropEffect = 'move';
+    }
+
+    function handleNoteDrop(event, targetId) {
+      event.preventDefault();
+      if (!draggedNoteId || draggedNoteId === targetId) return;
+
+      const notedItems = items
+        .filter((i) => (i.note && i.note.trim()) || selectedIds.has(i.id))
+        .sort((a, b) => (a.noteOrder ?? 9999) - (b.noteOrder ?? 9999));
+
+      const fromIdx = notedItems.findIndex((i) => i.id === draggedNoteId);
+      const toIdx = notedItems.findIndex((i) => i.id === targetId);
+      if (fromIdx === -1 || toIdx === -1) return;
+
+      const [moved] = notedItems.splice(fromIdx, 1);
+      notedItems.splice(toIdx, 0, moved);
+
+      notedItems.forEach((it, idx) => {
+        it.noteOrder = idx;
+        if (window.cloudSaveItem) window.cloudSaveItem(it);
+      });
+
+      draggedNoteId = null;
+      renderNotesList();
+      showToast('已更新筆記排序', 'info');
+    }
+
+    function clearItemNote(id) {
+      const item = items.find((i) => i.id === id);
+      if (!item) return;
+      item.note = '';
+      expandedNoteIds.delete(id);
+      if (window.cloudSaveItem) window.cloudSaveItem(item);
+      renderNotesList();
+      renderCards();
+    }
+
+    // Render Cards Grid
+    function renderCards() {
+      const searchVal = document.getElementById('search-input').value.trim().toLowerCase();
+      document.getElementById('clear-search-btn').classList.toggle('hidden', !searchVal);
+      const distFilter = document.getElementById('distance-filter').value;
+      const sortEl = document.getElementById('sort-select');
+      const sortMode = sortEl ? sortEl.value : 'default';
+
+      // Update counters
+      document.getElementById('pending-count').textContent = items.filter((i) => i.status === 'pending').length;
+      document.getElementById('demo-count').textContent = items.filter((i) => i.status === 'demo').length;
+      document.getElementById('custom-count').textContent = items.filter((i) => i.status === 'custom').length;
+      const favCountEl = document.getElementById('fav-count');
+      if (favCountEl) favCountEl.textContent = items.filter((i) => i.favorite).length;
+
+      let filtered = items.filter((item) => {
+        if (showFavoritesOnly && !item.favorite) return false;
+        // Category
+        if (activeCategory !== '全部' && item.category !== activeCategory) {
+          return false;
+        }
+        // Distance
+        const adjDist = getAdjustedDistance(item);
+        if (distFilter === 'unspecified') {
+          if (adjDist !== null) return false;
+        } else if (distFilter !== 'all') {
+          if (adjDist === null || adjDist > Number(distFilter)) return false;
+        }
+        // Search across trilingual fields
+        if (searchVal) {
+          const hay = [
+            item.brand?.zh, item.brand?.ja, item.brand?.en,
+            item.item?.zh, item.item?.ja, item.item?.en,
+            item.branch?.zh, item.branch?.ja, item.branch?.en,
+            item.description, item.recommend, item.category, item.sourceUrl
+          ].filter(Boolean).join(' ').toLowerCase();
+          if (!hay.includes(searchVal)) return false;
+        }
+        return true;
+      });
+
+      if (sortMode === 'distance') {
+        filtered = filtered.sort((a, b) => {
+          const da = getAdjustedDistance(a);
+          const db = getAdjustedDistance(b);
+          if (da === null && db === null) return 0;
+          if (da === null) return 1;
+          if (db === null) return -1;
+          return da - db;
+        });
+      }
+
+      document.getElementById('visible-count').textContent = filtered.length;
+      const grid = document.getElementById('cards-grid');
+      const empty = document.getElementById('empty-state');
+
+      if (filtered.length === 0) {
+        grid.innerHTML = '';
+        empty.classList.remove('hidden');
+        return;
+      }
+
+      empty.classList.add('hidden');
+      grid.innerHTML = filtered.map((item) => buildCardHtml(item)).join('');
+    }
+
+    function buildCardHtml(item) {
+      const adjDist = getAdjustedDistance(item);
+      const isPending = item.status === 'pending';
+      const isDemo = item.status === 'demo';
+      const mapQuery = item.mapsQuery || item.branch?.ja || item.branch?.zh || item.branch?.en || '';
+      const hasMap = Boolean(mapQuery && !isPending);
+      const googleMapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapQuery)}`;
+      const fallbackImg = 'https://placehold.co/600x400/f5f5f4/78716c?text=No+Image';
+
+      let badgeHtml = '';
+      if (isPending) {
+        badgeHtml = `<span class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800 border border-amber-200/80 shadow-sm">待解析素材</span>`;
+      } else if (isDemo) {
+        badgeHtml = `<span class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-indigo-100 text-indigo-800 border border-indigo-200/80 shadow-sm">範例資料</span>`;
+      } else {
+        badgeHtml = `<span class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200/80 shadow-sm">已建立</span>`;
+      }
+
+      return `
+        <article class="catalog-card bg-white rounded-2xl border ${isPending ? 'border-amber-200/90' : 'border-stone-200/80'} overflow-hidden flex flex-col shadow-sm">
+          <!-- Image Area -->
+          <div class="relative aspect-[16/10] bg-stone-100 overflow-hidden">
+            <img
+              src="${escapeHtml(item.imageUrl || fallbackImg)}"
+              alt="${escapeHtml(item.item?.zh || '商品圖片')}"
+              onerror="this.src='${fallbackImg}'"
+              class="w-full h-full object-cover"
+            />
+            <div class="absolute top-3 left-3 flex flex-wrap gap-1.5 items-center">
+              <label class="w-6 h-6 rounded-full bg-white/90 backdrop-blur border border-stone-200 flex items-center justify-center cursor-pointer shadow-sm" title="勾選加入筆記">
+                <input type="checkbox" ${selectedIds.has(item.id) ? 'checked' : ''} onchange="toggleSelectCard('${item.id}')" class="accent-stone-900 w-3.5 h-3.5 cursor-pointer" />
+              </label>
+              ${badgeHtml}
+              <span class="px-2.5 py-1 rounded-full text-[11px] font-medium bg-white/90 backdrop-blur text-stone-700 shadow-sm">
+                ${escapeHtml(item.category)}
+              </span>
+            </div>
+            <button
+              onclick="toggleFavorite('${item.id}')"
+              title="${item.favorite ? '取消最愛' : '加入我的最愛'}"
+              class="absolute top-3 right-3 w-8 h-8 rounded-full bg-white/90 backdrop-blur flex items-center justify-center shadow-sm hover:scale-105 transition cursor-pointer"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 ${item.favorite ? 'text-rose-500 fill-rose-500' : 'text-stone-400'}" fill="${item.favorite ? 'currentColor' : 'none'}" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
+              </svg>
+            </button>
+            ${adjDist !== null ? `
+              <div class="absolute bottom-3 right-3 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-stone-900/80 text-white backdrop-blur flex items-center gap-1">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-3 h-3 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                </svg>
+                ${adjDist} km
+              </div>
+            ` : ''}
+          </div>
+
+          <!-- Content Area -->
+          <div class="p-5 flex-1 flex flex-col gap-3.5">
+            <!-- Brand (Trilingual) -->
+            <div>
+              <div class="text-[11px] font-bold tracking-wider text-stone-400 uppercase mb-0.5">品牌 / Brand</div>
+              <div class="text-sm font-bold text-stone-900">${escapeHtml(item.brand?.zh || '-')}</div>
+              <div class="text-xs text-stone-500 flex flex-wrap gap-x-2 mt-0.5">
+                ${item.brand?.ja ? `<span>JP: ${escapeHtml(item.brand.ja)}</span>` : ''}
+                ${item.brand?.en ? `<span>EN: ${escapeHtml(item.brand.en)}</span>` : ''}
+              </div>
+            </div>
+
+            <!-- Item Name (Trilingual) -->
+            <div class="bg-stone-50 rounded-xl p-3 border border-stone-100">
+              <div class="text-[11px] font-bold tracking-wider text-stone-400 uppercase mb-0.5">品項 / Item</div>
+              <h3 class="text-base font-bold text-stone-900 leading-snug">${escapeHtml(item.item?.zh || '-')}</h3>
+              <div class="text-xs text-stone-500 mt-1 space-y-0.5">
+                ${item.item?.ja ? `<div><span class="font-medium text-stone-400">日：</span>${escapeHtml(item.item.ja)}</div>` : ''}
+                ${item.item?.en ? `<div><span class="font-medium text-stone-400">英：</span>${escapeHtml(item.item.en)}</div>` : ''}
+              </div>
+            </div>
+
+            <!-- Description & Recommended Buy -->
+            <div class="text-xs sm:text-sm text-stone-600 leading-relaxed space-y-2">
+              <p>${escapeHtml(item.description || '尚無中文說明')}</p>
+              ${item.recommend ? `
+                <div class="flex items-start gap-1.5 text-xs bg-emerald-50/70 text-emerald-900 rounded-lg px-2.5 py-2 border border-emerald-100">
+                  <span class="font-bold shrink-0">★ 推薦購買：</span>
+                  <span>${escapeHtml(item.recommend)}</span>
+                </div>
+              ` : ''}
+              ${item.note ? `
+                <div class="flex items-start gap-1.5 text-xs bg-amber-50/80 text-amber-900 rounded-lg px-2.5 py-2 border border-amber-200/70">
+                  <span class="font-bold shrink-0">筆記：</span>
+                  <span class="whitespace-pre-line">${escapeHtml(item.note)}</span>
+                </div>
+              ` : ''}
+            </div>
+
+            <!-- Branch Info -->
+            <div class="mt-auto pt-2 border-t border-stone-100">
+              <div class="text-[11px] font-bold tracking-wider text-stone-400 uppercase mb-0.5">分店 / Branch</div>
+              <div class="text-xs text-stone-700 font-medium">${escapeHtml(item.branch?.zh || '未指定')}</div>
+              ${item.branch?.ja ? `<div class="text-[11px] text-stone-500">日：${escapeHtml(item.branch.ja)}</div>` : ''}
+              ${item.branch?.en ? `<div class="text-[11px] text-stone-500">英：${escapeHtml(item.branch.en)}</div>` : ''}
+            </div>
+          </div>
+
+          <!-- Card Footer Actions -->
+          <div class="px-5 py-3 bg-stone-50/80 border-t border-stone-100 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5">
+              ${hasMap ? `
+                <a
+                  href="${googleMapsUrl}"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium transition"
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                  </svg>
+                  <span>Google Maps</span>
+                </a>
+                <button
+                  onclick="openMapModal('${item.id}')"
+                  class="px-2.5 py-1.5 rounded-lg bg-white border border-stone-200 hover:bg-stone-100 text-stone-700 text-xs font-medium transition cursor-pointer"
+                >
+                  預覽地圖
+                </button>
+              ` : ''}
+            </div>
+
+            <div class="flex items-center gap-1">
+              ${isPending ? `
+                <button
+                  onclick="rerunSearchOnCard('${item.id}')"
+                  class="px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium transition cursor-pointer"
+                >
+                  一鍵重新搜尋解析
+                </button>
+              ` : ''}
+              <button
+                onclick="openEditModal('${item.id}')"
+                class="px-2.5 py-1.5 rounded-lg ${isPending ? 'bg-amber-500 hover:bg-amber-600 text-white' : 'bg-white border border-stone-200 hover:bg-stone-100 text-stone-700'} text-xs font-medium transition cursor-pointer"
+              >
+                ${isPending ? '補上資訊' : '編輯'}
+              </button>
+              <button
+                onclick="deleteItem('${item.id}')"
+                title="刪除"
+                class="p-1.5 rounded-lg text-stone-400 hover:text-red-600 hover:bg-red-50 transition cursor-pointer"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                </svg>
+              </button>
+            </div>
+          </div>
+        </article>
+      `;
+    }
+
+    // Modal Controls
+    function openAddModal() {
+      document.getElementById('modal-title').textContent = '新增素材（網址 / 圖片自動新增）';
+      document.getElementById('item-form').reset();
+      document.getElementById('edit-item-id').value = '';
+      document.getElementById('edit-item-status').value = 'custom';
+      document.getElementById('form-lat').value = '';
+      document.getElementById('form-lng').value = '';
+      document.getElementById('input-source-url').value = '';
+      document.getElementById('input-raw-text').value = '';
+      document.getElementById('ai-status-text').textContent = '';
+      document.getElementById('grounding-sources-box').classList.add('hidden');
+      resetStepIndicators();
+      clearUploadedImage();
+      switchImportTab('url');
+      document.getElementById('item-modal').classList.remove('hidden');
+    }
+
+    function openEditModal(id) {
+      const item = items.find((i) => i.id === id);
+      if (!item) return;
+      document.getElementById('modal-title').textContent = item.status === 'pending' ? '編輯 / 補上圖片與資訊' : '編輯採購項目';
+      document.getElementById('edit-item-id').value = item.id;
+      document.getElementById('edit-item-status').value = item.status === 'pending' ? 'custom' : item.status;
+      document.getElementById('form-lat').value = item.lat ?? '';
+      document.getElementById('form-lng').value = item.lng ?? '';
+      document.getElementById('input-source-url').value = item.sourceUrl || '';
+      document.getElementById('input-raw-text').value = '';
+      document.getElementById('ai-status-text').textContent = '';
+      document.getElementById('grounding-sources-box').classList.add('hidden');
+      resetStepIndicators();
+      clearUploadedImage();
+
+      document.getElementById('form-category').value = item.category === '待解析素材' ? '美食' : (item.category || '美食');
+      document.getElementById('form-distance').value = item.distanceKm !== null && item.distanceKm !== undefined ? item.distanceKm : '';
+      document.getElementById('form-image-url').value = item.imageUrl && !item.imageUrl.startsWith('data:') ? item.imageUrl : '';
+      document.getElementById('form-brand-zh').value = item.brand?.zh || '';
+      document.getElementById('form-brand-ja').value = item.brand?.ja || '';
+      document.getElementById('form-brand-en').value = item.brand?.en || '';
+      document.getElementById('form-item-zh').value = item.item?.zh || '';
+      document.getElementById('form-item-ja').value = item.item?.ja || '';
+      document.getElementById('form-item-en').value = item.item?.en || '';
+      document.getElementById('form-desc').value = item.description || '';
+      document.getElementById('form-recommend').value = item.recommend || '';
+      document.getElementById('form-branch-zh').value = item.branch?.zh || '';
+      document.getElementById('form-branch-ja').value = item.branch?.ja || '';
+      document.getElementById('form-branch-en').value = item.branch?.en || '';
+      document.getElementById('form-maps-query').value = item.mapsQuery || '';
+
+      document.getElementById('item-modal').classList.remove('hidden');
+    }
+
+    function rerunSearchOnCard(id) {
+      openEditModal(id);
+      runAiAutoParse();
+    }
+
+    function closeModal() {
+      document.getElementById('item-modal').classList.add('hidden');
+    }
+
+    function switchImportTab(mode) {
+      currentImportMode = mode;
+      const modes = ['url', 'text', 'image'];
+      modes.forEach((m) => {
+        const isCurrent = m === mode;
+        document.getElementById(`panel-${m}`).classList.toggle('hidden', !isCurrent);
+        document.getElementById(`tab-${m}`).className = isCurrent
+          ? 'px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-stone-900 text-white transition cursor-pointer'
+          : 'px-3.5 py-1.5 rounded-lg text-xs font-semibold text-stone-600 hover:bg-stone-200/70 transition cursor-pointer';
+      });
+    }
+
+    function resetStepIndicators() {
+      ['step-1', 'step-2', 'step-3'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.className = 'px-2.5 py-1 rounded-full bg-stone-100 text-stone-400';
+      });
+    }
+
+    function setStepActive(stepNum) {
+      ['step-1', 'step-2', 'step-3'].forEach((id, idx) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        if (idx + 1 < stepNum) {
+          el.className = 'px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700 font-semibold';
+        } else if (idx + 1 === stepNum) {
+          el.className = 'px-2.5 py-1 rounded-full bg-indigo-100 text-indigo-700 font-semibold animate-pulse';
+        } else {
+          el.className = 'px-2.5 py-1 rounded-full bg-stone-100 text-stone-400';
+        }
+      });
+    }
+
+    // Image Upload Handlers with Client-Side Compression for Cloud Sync
+    function handleImageUpload(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+          const maxDim = 800;
+          let w = img.width;
+          let h = img.height;
+          if (w > maxDim || h > maxDim) {
+            if (w > h) {
+              h = Math.round((h * maxDim) / w);
+              w = maxDim;
+            } else {
+              w = Math.round((w * maxDim) / h);
+              h = maxDim;
+            }
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+          const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.72);
+          const parts = compressedDataUrl.split(',');
+          currentUploadedMime = 'image/jpeg';
+          currentUploadedBase64 = parts[1] || '';
+
+          document.getElementById('upload-preview-img').src = compressedDataUrl;
+          document.getElementById('upload-placeholder').classList.add('hidden');
+          document.getElementById('upload-preview-wrap').classList.remove('hidden');
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function clearUploadedImage() {
+      currentUploadedBase64 = '';
+      currentUploadedMime = '';
+      const input = document.getElementById('image-file-input');
+      if (input) input.value = '';
+      const img = document.getElementById('upload-preview-img');
+      if (img) img.src = '';
+      const placeholder = document.getElementById('upload-placeholder');
+      if (placeholder) placeholder.classList.remove('hidden');
+      const wrap = document.getElementById('upload-preview-wrap');
+      if (wrap) wrap.classList.add('hidden');
+    }
+
+    // Gemini API Auto-Parse with Google Search Grounding & Vision
+    async function runAiAutoParse() {
+      const urlVal = document.getElementById('input-source-url').value.trim();
+      const textVal = document.getElementById('input-raw-text').value.trim();
+      const statusEl = document.getElementById('ai-status-text');
+      const sourcesBox = document.getElementById('grounding-sources-box');
+      const sourcesList = document.getElementById('grounding-sources-list');
+      const btn = document.getElementById('ai-parse-btn');
+
+      if (!urlVal && !textVal && !currentUploadedBase64) {
+        showToast('請先貼上網址、貼文內文或上傳圖片再進行解析', 'error');
+        return;
+      }
+
+      btn.disabled = true;
+      sourcesBox.classList.add('hidden');
+      sourcesList.innerHTML = '';
+      setStepActive(1);
+      statusEl.textContent = '步驟 1/3：正在讀取圖片與文字素材...';
+
+      const promptText = `你是一個專業的日本與台灣旅遊採購整理助理。請使用 Google Search 連網搜尋查證以下提供的連結、貼文內文或圖片內容，找出真實的品牌、品項、官方日/英名稱與分店地址。
+來源網址：${urlVal || '無'}
+補充文字/關鍵字：${textVal || '無'}
+
+重要規則：
+1. 絕對不可編造不存在的品牌、品項或地址。如果僅憑網址（例如 Threads 反爬蟲）且沒有足夠線索導致查無真實商品資訊，請在 JSON 中將 "insufficientInfo" 設為 true，並說明需要使用者補充截圖或關鍵文字。
+2. 若有查證到真實資訊，請以繁體中文撰寫 description 與 recommend。
+3. category 只能是以下之一：藥妝、伴手禮、美食、雜貨、服飾、其他。
+4. 請只輸出合法的 JSON 物件（不要包含 Markdown \`\`\`json 標記），欄位包含：
+{
+  "insufficientInfo": boolean,
+  "reason": "若資訊不足請說明原因",
+  "category": "藥妝|伴手禮|美食|雜貨|服飾|其他",
+  "brandZh": "",
+  "brandJa": "",
+  "brandEn": "",
+  "itemZh": "",
+  "itemJa": "",
+  "itemEn": "",
+  "description": "",
+  "recommend": "",
+  "branchZh": "",
+  "branchJa": "",
+  "branchEn": "",
+  "mapsQuery": "",
+  "imageUrl": "",
+  "lat": null,
+  "lng": null
+}`;
+
+      const parts = [{ text: promptText }];
+      if (currentUploadedBase64) {
+        parts.push({
+          inlineData: {
+            mimeType: currentUploadedMime || 'image/png',
+            data: currentUploadedBase64,
+          },
+        });
+      }
+
+      try {
+        setStepActive(2);
+        statusEl.textContent = '步驟 2/3：正在呼叫 Google Search Grounding 連網搜尋查證品牌與分店...';
+
+        const apiUrl = WORKER_API_URL;
+        const payload = {
+          contents: [{ role: 'user', parts }],
+          tools: [{ google_search: {} }],
+        };
+
+        const response = await fetch(apiUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+
+        if (!response.ok) throw new Error('API request failed');
+        const result = await response.json();
+        const candidate = result?.candidates?.[0];
+        const rawText = candidate?.content?.parts?.[0]?.text;
+        if (!rawText) throw new Error('Empty AI response');
+
+        // Extract grounding citations if present
+        const attributions = candidate?.groundingMetadata?.groundingAttributions || [];
+        const sources = attributions
+          .map((a) => ({ uri: a.web?.uri, title: a.web?.title }))
+          .filter((s) => s.uri && s.title);
+
+        if (sources.length > 0) {
+          sourcesList.innerHTML = sources
+            .map((s) => `<li><a href="${escapeHtml(s.uri)}" target="_blank" rel="noopener noreferrer" class="underline hover:text-indigo-800">${escapeHtml(s.title)}</a></li>`)
+            .join('');
+          sourcesBox.classList.remove('hidden');
+        }
+
+        // Parse JSON safely (strip markdown fences if any)
+        const cleaned = rawText.replace(/```json\s*/gi, '').replace(/```\s*/g, '').trim();
+        const jsonMatch = cleaned.match(/\{[\s\S]*\}/);
+        if (!jsonMatch) throw new Error('No JSON object found');
+        const parsed = JSON.parse(jsonMatch[0]);
+
+        if (parsed.insufficientInfo) {
+          resetStepIndicators();
+          statusEl.textContent = `資訊不足：${parsed.reason || '僅靠此網址無法取得真實內容，請補充貼文截圖或關鍵文字。'}`;
+          showToast('此網址無法直接抓取內容，請補充截圖或貼文文字後再試', 'error');
+          return;
+        }
+
+        setStepActive(3);
+        if (parsed.category) document.getElementById('form-category').value = parsed.category;
+        document.getElementById('form-brand-zh').value = parsed.brandZh || '';
+        document.getElementById('form-brand-ja').value = parsed.brandJa || '';
+        document.getElementById('form-brand-en').value = parsed.brandEn || '';
+        document.getElementById('form-item-zh').value = parsed.itemZh || '';
+        document.getElementById('form-item-ja').value = parsed.itemJa || '';
+        document.getElementById('form-item-en').value = parsed.itemEn || '';
+        document.getElementById('form-desc').value = parsed.description || '';
+        document.getElementById('form-recommend').value = parsed.recommend || '';
+        document.getElementById('form-branch-zh').value = parsed.branchZh || '';
+        document.getElementById('form-branch-ja').value = parsed.branchJa || '';
+        document.getElementById('form-branch-en').value = parsed.branchEn || '';
+        document.getElementById('form-maps-query').value = parsed.mapsQuery || '';
+        if (parsed.imageUrl && !document.getElementById('form-image-url').value) {
+          document.getElementById('form-image-url').value = parsed.imageUrl;
+        }
+        document.getElementById('form-lat').value = parsed.lat ?? '';
+        document.getElementById('form-lng').value = parsed.lng ?? '';
+
+        statusEl.textContent = '已完成連網搜尋與解析！請確認下方表單欄位後點擊「儲存到圖鑑」。';
+        showToast('AI 連網搜尋解析完成！', 'success');
+      } catch (err) {
+        resetStepIndicators();
+        statusEl.textContent = '連網解析失敗（可能受限於網路或純網址無法讀取），建議補充截圖/文字或直接手動填寫表單。';
+        showToast('自動解析未能完成，請補充文字/截圖或手動編輯', 'info');
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    // Save Item
+    function saveItem(event) {
+      event.preventDefault();
+      const id = document.getElementById('edit-item-id').value;
+      const distRaw = document.getElementById('form-distance').value.trim();
+      const latRaw = document.getElementById('form-lat').value.trim();
+      const lngRaw = document.getElementById('form-lng').value.trim();
+      const imageUrlInput = document.getElementById('form-image-url').value.trim();
+      const finalImageUrl = currentUploadedBase64
+        ? `data:${currentUploadedMime || 'image/jpeg'};base64,${currentUploadedBase64}`
+        : imageUrlInput;
+      const existing = id ? items.find((i) => i.id === id) : null;
+      const newItem = {
+        id: id || 'item-' + Date.now(),
+        status: document.getElementById('edit-item-status').value || 'custom',
+        category: document.getElementById('form-category').value,
+        favorite: existing ? Boolean(existing.favorite) : false,
+        note: existing ? (existing.note || '') : '',
+        sourceUrl: document.getElementById('input-source-url').value.trim(),
+        imageUrl: finalImageUrl || `https://placehold.co/600x400/e7e5e4/44403c?text=${encodeURIComponent(document.getElementById('form-brand-zh').value.trim() || 'Item')}`,
+        brand: {
+          zh: document.getElementById('form-brand-zh').value.trim(),
+          ja: document.getElementById('form-brand-ja').value.trim(),
+          en: document.getElementById('form-brand-en').value.trim(),
+        },
+        item: {
+          zh: document.getElementById('form-item-zh').value.trim(),
+          ja: document.getElementById('form-item-ja').value.trim(),
+          en: document.getElementById('form-item-en').value.trim(),
+        },
+        description: document.getElementById('form-desc').value.trim(),
+        recommend: document.getElementById('form-recommend').value.trim(),
+        branch: {
+          zh: document.getElementById('form-branch-zh').value.trim(),
+          ja: document.getElementById('form-branch-ja').value.trim(),
+          en: document.getElementById('form-branch-en').value.trim(),
+        },
+        distanceKm: distRaw === '' ? null : parseFloat(distRaw),
+        lat: latRaw === '' ? null : parseFloat(latRaw),
+        lng: lngRaw === '' ? null : parseFloat(lngRaw),
+        mapsQuery: document.getElementById('form-maps-query').value.trim(),
+      };
+
+      if (id) {
+        const idx = items.findIndex((i) => i.id === id);
+        if (idx !== -1) {
+          // Preserve existing image if user didn't replace it
+          if (!finalImageUrl && items[idx].imageUrl) {
+            newItem.imageUrl = items[idx].imageUrl;
+          }
+          items[idx] = newItem;
+        }
+        showToast('已更新項目並同步至雲端', 'success');
+      } else {
+        items.unshift(newItem);
+        showToast('已新增至採購清單並同步至雲端', 'success');
+      }
+
+      if (window.cloudSaveItem) window.cloudSaveItem(newItem);
+      saveItemsToStorage();
+      closeModal();
+      renderCards();
+    }
+
+    function deleteItem(id) {
+      items = items.filter((i) => i.id !== id);
+      selectedIds.delete(id);
+      updateSelectionBar();
+      if (window.cloudDeleteItem) window.cloudDeleteItem(id);
+      saveItemsToStorage();
+      renderCards();
+      showToast('已刪除該筆項目', 'info');
+    }
+
+    function resetToDefaultConfirm() {
+      items = JSON.parse(JSON.stringify(DEFAULT_ITEMS)).map((i) => ({ ...i, favorite: false, note: '' }));
+      items.forEach((it) => { if (window.cloudSaveItem) window.cloudSaveItem(it); });
+      saveItemsToStorage();
+      clearAllFilters();
+      showToast('已還原為預設 3 筆待解析素材 + 3 筆範例資料', 'info');
+    }
+
+    // Embedded Map Preview Modal
+    function openMapModal(id) {
+      const item = items.find((i) => i.id === id);
+      if (!item) return;
+      const query = item.mapsQuery || item.branch?.ja || item.branch?.zh || item.branch?.en || '';
+      document.getElementById('map-modal-title').textContent = `${item.brand?.zh || ''}｜${item.branch?.zh || '分店位置'}`;
+      document.getElementById('map-modal-subtitle').textContent = item.branch?.ja || item.branch?.en || '';
+      document.getElementById('map-iframe').src = `https://maps.google.com/maps?q=${encodeURIComponent(query)}&t=&z=15&ie=UTF8&iwloc=&output=embed`;
+      document.getElementById('map-external-link').href = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
+      document.getElementById('map-modal').classList.remove('hidden');
+    }
+
+    function closeMapModal() {
+      document.getElementById('map-modal').classList.add('hidden');
+      document.getElementById('map-iframe').src = '';
+    }
+
+    // Multi-User Share Modal Controls
+    function openShareModal() {
+      document.getElementById('share-modal').classList.remove('hidden');
+    }
+
+    function closeShareModal() {
+      document.getElementById('share-modal').classList.add('hidden');
+    }
+
+    function joinOrCreateRoom() {
+      const raw = document.getElementById('room-code-input').value.trim();
+      const cleaned = raw.toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+      if (!cleaned) {
+        showToast('請輸入英數字組成的房間代碼', 'error');
+        return;
+      }
+      document.getElementById('room-code-input').value = cleaned;
+      if (window.switchCloudRoom) {
+        window.switchCloudRoom(cleaned);
+      }
+      showToast(`已連線至共享房間：${cleaned}`, 'success');
+    }
+
+    function createRandomRoom() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let code = '';
+      for (let i = 0; i < 6; i++) {
+        code += chars.charAt(Math.floor(Math.random() * chars.length));
+      }
+      document.getElementById('room-code-input').value = code;
+      joinOrCreateRoom();
+    }
+
+    function leaveRoomToPrivate() {
+      document.getElementById('room-code-input').value = '';
+      if (window.switchCloudRoom) {
+        window.switchCloudRoom(null);
+      }
+      showToast('已切回個人模式', 'info');
+    }
+
+    function copyShareLink() {
+      const input = document.getElementById('share-link-input');
+      if (!input || !input.value) return;
+      input.select();
+      input.setSelectionRange(0, 99999);
+      try {
+        document.execCommand('copy');
+        showToast('已複製分享連結，傳給旅伴即可一起編輯！', 'success');
+      } catch (e) {
+        showToast('複製失敗，請手動選取網址複製', 'error');
+      }
+    }
+
+    // Utility: Escape HTML
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    // Utility: Toast Notification
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const colorClass = type === 'success'
+        ? 'bg-emerald-700 text-white'
+        : type === 'error'
+          ? 'bg-red-700 text-white'
+          : 'bg-stone-900 text-white';
+      el.className = `px-4 py-2.5 rounded-xl text-xs font-medium shadow-lg pointer-events-auto transition-all duration-300 ${colorClass}`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(6px)';
+        setTimeout(() => el.remove(), 300);
+      }, 2800);
+    }
+
+    window.addEventListener('DOMContentLoaded', init);
+  </script>
+</body>
+</html>

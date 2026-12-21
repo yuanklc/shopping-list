@@ -1590,18 +1590,17 @@
           body: JSON.stringify({ contents: [{ role: 'user', parts }], tools: [{ google_search: {} }] }),
         });
 
-        if (!response.ok) throw new Error('API request failed');
-        const result = await response.json();
+        const rawResponseText = await response.text();
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}: ${rawResponseText.slice(0, 180)}`);
+        }
+        const result = JSON.parse(rawResponseText);
+        if (result.error) {
+          throw new Error(`Gemini API 錯誤：${result.error.message || JSON.stringify(result.error)}`);
+        }
         const candidate = result?.candidates?.[0];
         const rawText = candidate?.content?.parts?.[0]?.text;
-        if (!rawText) throw new Error('Empty AI response');
-
-        const attributions = candidate?.groundingMetadata?.groundingAttributions || [];
-        const sources = attributions.map((a) => ({ uri: a.web?.uri, title: a.web?.title })).filter((s) => s.uri && s.title);
-        if (sources.length > 0) {
-          sourcesList.innerHTML = sources.map((s) => `<li><a href="${escapeHtml(s.uri)}" target="_blank" rel="noopener noreferrer" class="underline hover:text-indigo-800">${escapeHtml(s.title)}</a></li>`).join('');
-          sourcesBox.classList.remove('hidden');
-        }
+        if (!rawText) throw new Error('AI 回傳內容為空（可能觸發安全過濾或搜尋無結果）');
 
         const cleaned = rawText.replace(/```json\s*/gi, '').replace(/```\s*/g, '').trim();
         const jsonMatch = cleaned.match(/\{[\s\S]*\}/);
@@ -1656,9 +1655,10 @@
           showToast('AI 連網搜尋解析完成！', 'success');
         }
       } catch (err) {
+        console.error('AI Auto-Parse Error:', err);
         resetStepIndicators();
-        statusEl.textContent = '連網解析失敗，建議補充截圖/文字或直接手動填寫表單。';
-        showToast('自動解析未能完成，請補充文字/截圖或手動編輯', 'info');
+        statusEl.textContent = `解析失敗原因：${err.message}`;
+        showToast(`解析失敗：${err.message.slice(0, 45)}`, 'error');
       } finally {
         btn.disabled = false;
       }

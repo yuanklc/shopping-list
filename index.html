@@ -1772,6 +1772,171 @@
       showToast('已刪除該筆項目', 'info');
     }
 
+    // Add / Edit Modal Controls
+    function openAddModal() {
+      document.getElementById('modal-title').textContent = '新增素材（網址 / 圖片自動新增）';
+      document.getElementById('item-form').reset();
+      document.getElementById('edit-item-id').value = '';
+      document.getElementById('edit-item-status').value = 'custom';
+      document.getElementById('form-lat').value = '';
+      document.getElementById('form-lng').value = '';
+      document.getElementById('input-source-url').value = '';
+      document.getElementById('input-raw-text').value = '';
+      clearUploadedImage();
+      switchImportTab('url');
+      document.getElementById('ai-status-text').textContent = '';
+      document.getElementById('grounding-sources-box')?.classList.add('hidden');
+      document.getElementById('item-modal').classList.remove('hidden');
+    }
+
+    function editItem(id) {
+      const item = items.find((i) => i.id === id);
+      if (!item) return;
+
+      document.getElementById('modal-title').textContent = '編輯圖鑑項目';
+      document.getElementById('edit-item-id').value = item.id;
+      document.getElementById('edit-item-status').value = item.status || 'custom';
+      document.getElementById('form-category').value = item.category || '其他';
+      document.getElementById('form-price-jpy').value = item.priceJpy ?? '';
+      document.getElementById('form-distance').value = item.distanceKm ?? '';
+      document.getElementById('form-lat').value = item.lat ?? '';
+      document.getElementById('form-lng').value = item.lng ?? '';
+      document.getElementById('input-source-url').value = item.sourceUrl || '';
+      document.getElementById('form-image-url').value =
+        item.imageUrl && !item.imageUrl.startsWith('data:') ? item.imageUrl : '';
+
+      document.getElementById('form-brand-zh').value = item.brand?.zh || '';
+      document.getElementById('form-brand-ja').value = item.brand?.ja || '';
+      document.getElementById('form-brand-en').value = item.brand?.en || '';
+
+      document.getElementById('form-item-zh').value = item.item?.zh || '';
+      document.getElementById('form-item-ja').value = item.item?.ja || '';
+      document.getElementById('form-item-en').value = item.item?.en || '';
+
+      document.getElementById('form-desc').value = item.description || '';
+      document.getElementById('form-recommend').value = item.recommend || '';
+
+      document.getElementById('form-branch-zh').value = item.branch?.zh || '';
+      document.getElementById('form-branch-ja').value = item.branch?.ja || '';
+      document.getElementById('form-branch-en').value = item.branch?.en || '';
+
+      document.getElementById('form-maps-query').value = item.mapsQuery || '';
+
+      clearUploadedImage();
+      if (item.imageUrl && item.imageUrl.startsWith('data:')) {
+        const previewImg = document.getElementById('upload-preview-img');
+        if (previewImg) previewImg.src = item.imageUrl;
+        document.getElementById('upload-placeholder')?.classList.add('hidden');
+        document.getElementById('upload-preview-wrap')?.classList.remove('hidden');
+      }
+
+      document.getElementById('ai-status-text').textContent = '';
+      document.getElementById('grounding-sources-box')?.classList.add('hidden');
+      document.getElementById('item-modal').classList.remove('hidden');
+    }
+
+    function closeModal() {
+      document.getElementById('item-modal').classList.add('hidden');
+    }
+
+    function switchImportTab(mode) {
+      currentImportMode = mode;
+      ['url', 'text', 'image'].forEach((m) => {
+        const tab = document.getElementById(`tab-${m}`);
+        const panel = document.getElementById(`panel-${m}`);
+        if (m === mode) {
+          tab?.classList.add('bg-stone-900', 'text-white');
+          tab?.classList.remove('text-stone-600', 'hover:bg-stone-200/70');
+          panel?.classList.remove('hidden');
+        } else {
+          tab?.classList.remove('bg-stone-900', 'text-white');
+          tab?.classList.add('text-stone-600', 'hover:bg-stone-200/70');
+          panel?.classList.add('hidden');
+        }
+      });
+    }
+
+    function clearUploadedImage() {
+      currentUploadedBase64 = '';
+      currentUploadedMime = '';
+      const fileInput = document.getElementById('image-file-input');
+      if (fileInput) fileInput.value = '';
+      const previewImg = document.getElementById('upload-preview-img');
+      if (previewImg) previewImg.src = '';
+      document.getElementById('upload-placeholder')?.classList.remove('hidden');
+      document.getElementById('upload-preview-wrap')?.classList.add('hidden');
+    }
+
+    async function handleImageUpload(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      let targetFile = file;
+
+      if (file.name.toLowerCase().endsWith('.heic') || file.name.toLowerCase().endsWith('.heif')) {
+        try {
+          showToast('正在轉換 HEIC 圖片...', 'info');
+          const converted = await heic2any({ blob: file, toType: 'image/jpeg', quality: 0.85 });
+          targetFile = Array.isArray(converted) ? converted[0] : converted;
+        } catch (e) {
+          showToast('HEIC 轉換失敗，請改用 JPG 或 PNG', 'error');
+          return;
+        }
+      }
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+          const maxDim = 960;
+          let { width, height } = img;
+          if (width > maxDim || height > maxDim) {
+            if (width >= height) {
+              height = Math.round((height * maxDim) / width);
+              width = maxDim;
+            } else {
+              width = Math.round((width * maxDim) / height);
+              height = maxDim;
+            }
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, width, height);
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+          currentUploadedMime = 'image/jpeg';
+          currentUploadedBase64 = dataUrl.split(',')[1] || '';
+          const previewImg = document.getElementById('upload-preview-img');
+          if (previewImg) previewImg.src = dataUrl;
+          document.getElementById('upload-placeholder')?.classList.add('hidden');
+          document.getElementById('upload-preview-wrap')?.classList.remove('hidden');
+          showToast('圖片已壓縮載入完成', 'success');
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(targetFile);
+    }
+
+    // Clear Confirm Modal Controls
+    function openClearConfirmModal() {
+      document.getElementById('clear-confirm-modal')?.classList.remove('hidden');
+    }
+
+    function closeClearConfirmModal() {
+      document.getElementById('clear-confirm-modal')?.classList.add('hidden');
+    }
+
+    function confirmClearAllItems() {
+      items = [];
+      window.items = items;
+      selectedIds.clear();
+      updateSelectionBar();
+      saveItemsToStorage();
+      renderCards();
+      closeClearConfirmModal();
+      showToast('已清空目前畫面與本機暫存', 'info');
+    }
+
     // Share Modal Controls
     function openShareModal() {
       document.getElementById('share-modal').classList.remove('hidden');

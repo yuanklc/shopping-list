@@ -829,6 +829,8 @@
     let selectedIds = new Set();
     let expandedNoteIds = new Set();
     let draggedNoteId = null;
+    let draggedGroupItem = null; // { groupId, itemId }
+    let touchDragState = null;   // 手機/平板觸控拖移狀態
     let currentUploadedBase64 = '';
     let currentUploadedMime = '';
     let currentImportMode = 'url';
@@ -881,6 +883,218 @@
       try {
         localStorage.setItem(GROUP_NOTES_KEY, JSON.stringify(groupNotes));
       } catch (e) {}
+    }
+
+    function renderCards() {
+      const grid = document.getElementById('cards-grid');
+      const emptyState = document.getElementById('empty-state');
+      const visibleCountEl = document.getElementById('visible-count');
+      const budgetSummaryEl = document.getElementById('budget-summary');
+      const favCountEl = document.getElementById('fav-count');
+      const unboughtCountEl = document.getElementById('unbought-count');
+      const pendingCountEl = document.getElementById('pending-count');
+      const customCountEl = document.getElementById('custom-count');
+      const purchasedCountEl = document.getElementById('purchased-count');
+      const clearSearchBtn = document.getElementById('clear-search-btn');
+
+      if (!grid) return;
+
+      const searchInput = document.getElementById('search-input');
+      const query = (searchInput?.value || '').trim().toLowerCase();
+      if (clearSearchBtn) clearSearchBtn.classList.toggle('hidden', query.length === 0);
+
+      const distFilter = document.getElementById('distance-filter')?.value || 'all';
+      const sortMode = document.getElementById('sort-select')?.value || 'default';
+
+      // Global counters
+      const favTotal = items.filter((i) => i.favorite).length;
+      const unboughtTotal = items.filter((i) => !i.purchased).length;
+      const pendingTotal = items.filter((i) => i.status === 'pending').length;
+      const customTotal = items.filter((i) => i.status !== 'pending').length;
+      const purchasedTotal = items.filter((i) => i.purchased).length;
+
+      if (favCountEl) favCountEl.textContent = favTotal;
+      if (unboughtCountEl) unboughtCountEl.textContent = unboughtTotal;
+      if (pendingCountEl) pendingCountEl.textContent = pendingTotal;
+      if (customCountEl) customCountEl.textContent = customTotal;
+      if (purchasedCountEl) purchasedCountEl.textContent = purchasedTotal;
+
+      // Filter items
+      let filtered = items.filter((item) => {
+        if (activeCategory !== '全部') {
+          if (activeCategory === '待解析素材') {
+            if (item.status !== 'pending') return false;
+          } else if (item.category !== activeCategory) {
+            return false;
+          }
+        }
+        if (showFavoritesOnly && !item.favorite) return false;
+        if (showUnboughtOnly && item.purchased) return false;
+
+        if (query) {
+          const haystack = [
+            item.brand?.zh, item.brand?.ja, item.brand?.en,
+            item.item?.zh, item.item?.ja, item.item?.en,
+            item.branch?.zh, item.branch?.ja, item.branch?.en,
+            item.description, item.recommend, item.note, item.category,
+          ].filter(Boolean).join(' ').toLowerCase();
+          if (!haystack.includes(query)) return false;
+        }
+
+        if (distFilter !== 'all') {
+          const d = getAdjustedDistance(item);
+          if (distFilter === 'unspecified') {
+            if (d !== null) return false;
+          } else {
+            const limit = parseFloat(distFilter);
+            if (d === null || d > limit) return false;
+          }
+        }
+        return true;
+      });
+
+      // Sort items
+      if (sortMode === 'distance') {
+        filtered.sort((a, b) => {
+          const da = getAdjustedDistance(a);
+          const db = getAdjustedDistance(b);
+          if (da === null && db === null) return 0;
+          if (da === null) return 1;
+          if (db === null) return -1;
+          return da - db;
+        });
+      } else {
+        filtered.sort((a, b) => Number(Boolean(a.purchased)) - Number(Boolean(b.purchased)));
+      }
+
+      if (visibleCountEl) visibleCountEl.textContent = filtered.length;
+
+      // Budget summary for visible items
+      const totalJpy = filtered.reduce((sum, it) => sum + (Number(it.priceJpy) || 0), 0);
+      const totalTwd = Math.round(totalJpy * jpyToTwdRate);
+      if (budgetSummaryEl) {
+        budgetSummaryEl.textContent = `預算小計：¥${totalJpy.toLocaleString()}（約 NT$${totalTwd.toLocaleString()}）`;
+      }
+
+      if (filtered.length === 0) {
+        grid.innerHTML = '';
+        if (emptyState) emptyState.classList.remove('hidden');
+        return;
+      }
+      if (emptyState) emptyState.classList.add('hidden');
+
+      grid.innerHTML = filtered.map((item) => {
+        const d = getAdjustedDistance(item);
+        const isSelected = selectedIds.has(item.id);
+        const priceJpy = item.priceJpy != null && !isNaN(Number(item.priceJpy)) ? Number(item.priceJpy) : null;
+        const priceTwd = priceJpy != null ? Math.round(priceJpy * jpyToTwdRate) : null;
+        const fallbackImg = `https://placehold.co/600x400/e7e5e4/44403c?text=${encodeURIComponent(item.brand?.zh || 'Item')}`;
+        const imgSrc = item.imageUrl || fallbackImg;
+        const categoryBadge = item.status === 'pending'
+          ? '<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-semibold">待解析</span>'
+          : `<span class="px-2 py-0.5 rounded-full bg-stone-100 text-stone-600 text-[10px] font-semibold">${escapeHtml(item.category || '其他')}</span>`;
+
+        return `
+          <article class="catalog-card rounded-2xl bg-white border ${isSelected ? 'border-amber-400 ring-2 ring-amber-200' : 'border-stone-200/80'} overflow-hidden flex flex-col ${item.purchased ? 'opacity-70' : ''}">
+            <div class="relative aspect-[16/10] bg-stone-100 overflow-hidden">
+              <img
+                src="${escapeHtml(imgSrc)}"
+                alt="${escapeHtml(item.item?.zh || item.brand?.zh || '商品圖片')}"
+                onerror="this.onerror=null;this.src='${fallbackImg}';"
+                class="w-full h-full object-cover"
+              />
+              <div class="absolute top-2.5 left-2.5 flex items-center gap-1.5">
+                <label class="inline-flex items-center justify-center w-6 h-6 rounded-lg bg-white/90 backdrop-blur border border-stone-200 shadow-sm cursor-pointer" title="勾選加入群組筆記">
+                  <input type="checkbox" ${isSelected ? 'checked' : ''} onchange="toggleSelectCard('${item.id}')" class="accent-amber-500 w-3.5 h-3.5 cursor-pointer" />
+                </label>
+                ${categoryBadge}
+                ${d !== null ? `<span class="px-2 py-0.5 rounded-full bg-stone-900/75 text-white text-[10px] font-medium backdrop-blur">${d} km</span>` : ''}
+              </div>
+              <button
+                type="button"
+                onclick="toggleFavorite('${item.id}')"
+                class="absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-white/90 backdrop-blur border border-stone-200 flex items-center justify-center shadow-sm hover:bg-rose-50 transition cursor-pointer"
+                title="加入最愛"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 ${item.favorite ? 'text-rose-500 fill-rose-500' : 'text-stone-400'}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
+                </svg>
+              </button>
+            </div>
+
+            <div class="p-4 flex-1 flex flex-col gap-2.5">
+              <div>
+                <div class="flex items-start justify-between gap-2">
+                  <div class="min-w-0">
+                    <div class="text-[11px] font-semibold text-stone-500 truncate">
+                      ${escapeHtml(item.brand?.zh || '')}${item.brand?.ja ? ` · ${escapeHtml(item.brand.ja)}` : ''}
+                    </div>
+                    <h3 class="text-sm font-bold text-stone-900 leading-snug ${item.purchased ? 'line-through text-stone-500' : ''}">
+                      ${escapeHtml(item.item?.zh || '未命名品項')}
+                    </h3>
+                  </div>
+                  ${priceJpy !== null ? `
+                    <div class="text-right shrink-0">
+                      <div class="text-xs font-bold text-amber-800">¥${priceJpy.toLocaleString()}</div>
+                      <div class="text-[10px] text-stone-400">約 NT$${priceTwd.toLocaleString()}</div>
+                    </div>
+                  ` : ''}
+                </div>
+                ${(item.item?.ja || item.item?.en) ? `
+                  <div class="text-[11px] text-stone-400 mt-0.5 truncate">
+                    ${[item.item?.ja, item.item?.en].filter(Boolean).map(escapeHtml).join(' / ')}
+                  </div>
+                ` : ''}
+              </div>
+
+              ${item.description ? `<p class="text-xs text-stone-600 leading-relaxed line-clamp-2">${escapeHtml(item.description)}</p>` : ''}
+              ${item.recommend ? `<div class="text-[11px] text-emerald-800 bg-emerald-50/70 border border-emerald-100 rounded-lg px-2.5 py-1.5"><span class="font-semibold">推薦：</span>${escapeHtml(item.recommend)}</div>` : ''}
+              ${item.note ? `<div class="text-[11px] text-amber-900 bg-amber-50/70 border border-amber-100 rounded-lg px-2.5 py-1.5 whitespace-pre-line"><span class="font-semibold">筆記：</span>${escapeHtml(item.note)}</div>` : ''}
+
+              ${(item.branch?.zh || item.branch?.ja || item.mapsQuery) ? `
+                <div class="mt-auto pt-2 border-t border-stone-100 flex items-center justify-between gap-2">
+                  <div class="min-w-0 text-[11px] text-stone-500 truncate">
+                    <span class="font-semibold text-stone-700">分店：</span>${escapeHtml(item.branch?.zh || item.branch?.ja || item.mapsQuery)}
+                  </div>
+                  <button
+                    type="button"
+                    onclick="openMapModal('${item.id}')"
+                    class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[11px] font-semibold shrink-0 transition cursor-pointer"
+                  >
+                    地圖
+                  </button>
+                </div>
+              ` : ''}
+            </div>
+
+            <div class="px-4 py-2.5 bg-stone-50/80 border-t border-stone-100 flex items-center justify-between gap-2 text-xs">
+              <button
+                type="button"
+                onclick="togglePurchased('${item.id}')"
+                class="px-2.5 py-1 rounded-lg font-medium transition cursor-pointer ${item.purchased ? 'bg-stone-200 text-stone-700' : 'bg-white border border-stone-200 text-stone-600 hover:bg-emerald-50 hover:text-emerald-700 hover:border-emerald-200'}"
+              >
+                ${item.purchased ? '已購買' : '標記已買'}
+              </button>
+              <div class="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onclick="editItem('${item.id}')"
+                  class="px-2.5 py-1 rounded-lg bg-white border border-stone-200 hover:bg-stone-100 text-stone-600 font-medium transition cursor-pointer"
+                >
+                  編輯
+                </button>
+                <button
+                  type="button"
+                  onclick="deleteItem('${item.id}')"
+                  class="px-2.5 py-1 rounded-lg bg-white border border-stone-200 hover:bg-red-50 hover:text-red-600 hover:border-red-200 text-stone-500 font-medium transition cursor-pointer"
+                >
+                  刪除
+                </button>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join('');
     }
 
     function renderCategoryPills() {
@@ -1178,743 +1392,234 @@
       renderNotesList();
     }
 
-    function getSortedNotedItems() {
-      return items
-        .filter((i) => (i.note && i.note.trim()) || selectedIds.has(i.id))
-        .sort((a, b) => (a.noteOrder ?? 9999) - (b.noteOrder ?? 9999));
-    }
-
-    function moveNoteItem(id, direction) {
-      const notedItems = getSortedNotedItems();
-      const idx = notedItems.findIndex((i) => i.id === id);
+    // 群組筆記內地點排序移動（按鈕 / 拖移共用）
+    function moveGroupNoteItem(groupId, itemId, direction) {
+      const group = groupNotes.find((g) => g.id === groupId);
+      if (!group) return;
+      const idx = group.itemIds.indexOf(itemId);
       const targetIdx = idx + direction;
-      if (idx === -1 || targetIdx < 0 || targetIdx >= notedItems.length) return;
-      const [moved] = notedItems.splice(idx, 1);
-      notedItems.splice(targetIdx, 0, moved);
-      notedItems.forEach((it, i) => {
-        it.noteOrder = i;
-        if (window.cloudSaveItem) window.cloudSaveItem(it);
-      });
-      saveItemsToStorage();
+      if (idx === -1 || targetIdx < 0 || targetIdx >= group.itemIds.length) return;
+      const [moved] = group.itemIds.splice(idx, 1);
+      group.itemIds.splice(targetIdx, 0, moved);
+      saveGroupNotesToStorage();
+      if (window.cloudSaveGroupNote) window.cloudSaveGroupNote(group);
       renderNotesList();
     }
 
+    // 電腦版 HTML5 Drag & Drop
+    function handleGroupItemDragStart(event, groupId, itemId) {
+      draggedGroupItem = { groupId, itemId };
+      event.dataTransfer.effectAllowed = 'move';
+      event.currentTarget.classList.add('opacity-50', 'scale-[0.99]');
+    }
+
+    function handleGroupItemDragEnd(event) {
+      event.currentTarget.classList.remove('opacity-50', 'scale-[0.99]');
+      draggedGroupItem = null;
+    }
+
+    function handleGroupItemDragOver(event, groupId) {
+      if (!draggedGroupItem || draggedGroupItem.groupId !== groupId) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = 'move';
+    }
+
+    function handleGroupItemDrop(event, groupId, targetItemId) {
+      event.preventDefault();
+      if (!draggedGroupItem || draggedGroupItem.groupId !== groupId) return;
+      const fromItemId = draggedGroupItem.itemId;
+      if (fromItemId === targetItemId) return;
+      reorderGroupItem(groupId, fromItemId, targetItemId);
+    }
+
+    function reorderGroupItem(groupId, fromItemId, targetItemId) {
+      const group = groupNotes.find((g) => g.id === groupId);
+      if (!group) return;
+      const fromIdx = group.itemIds.indexOf(fromItemId);
+      const toIdx = group.itemIds.indexOf(targetItemId);
+      if (fromIdx === -1 || toIdx === -1) return;
+      const [moved] = group.itemIds.splice(fromIdx, 1);
+      group.itemIds.splice(toIdx, 0, moved);
+      saveGroupNotesToStorage();
+      if (window.cloudSaveGroupNote) window.cloudSaveGroupNote(group);
+      renderNotesList();
+      showToast('已更新群組內地點順序', 'info');
+    }
+
+    // 行動裝置 Touch 觸控拖移
+    function handleGroupItemTouchStart(event, groupId, itemId) {
+      const row = event.currentTarget.closest('[data-group-item]');
+      if (!row) return;
+      touchDragState = {
+        groupId,
+        itemId,
+        row,
+        lastTargetId: null,
+      };
+      row.classList.add('ring-2', 'ring-amber-400', 'bg-amber-50', 'scale-[1.01]', 'shadow-md', 'z-10');
+    }
+
+    function handleGroupItemTouchMove(event) {
+      if (!touchDragState) return;
+      const touch = event.touches[0];
+      if (!touch) return;
+      event.preventDefault(); // 防止頁面跟隨捲動
+      const el = document.elementFromPoint(touch.clientX, touch.clientY);
+      const targetRow = el ? el.closest(`[data-group-id="${touchDragState.groupId}"]`) : null;
+      document.querySelectorAll(`[data-group-id="${touchDragState.groupId}"]`).forEach((r) => {
+        if (r !== touchDragState.row) r.classList.remove('border-t-2', 'border-amber-500');
+      });
+      if (targetRow && targetRow !== touchDragState.row) {
+        const targetId = targetRow.getAttribute('data-item-id');
+        touchDragState.lastTargetId = targetId;
+        targetRow.classList.add('border-t-2', 'border-amber-500');
+      } else {
+        touchDragState.lastTargetId = null;
+      }
+    }
+
+    function handleGroupItemTouchEnd() {
+      if (!touchDragState) return;
+      const { groupId, itemId, row, lastTargetId } = touchDragState;
+      row.classList.remove('ring-2', 'ring-amber-400', 'bg-amber-50', 'scale-[1.01]', 'shadow-md', 'z-10');
+      document.querySelectorAll(`[data-group-id="${groupId}"]`).forEach((r) => {
+        r.classList.remove('border-t-2', 'border-amber-500');
+      });
+      touchDragState = null;
+      if (lastTargetId && lastTargetId !== itemId) {
+        reorderGroupItem(groupId, itemId, lastTargetId);
+      }
+    }
+
+    // Embedded Map Preview Modal (Single Item Google Maps & Multi-Pin Leaflet Map)
     function renderNotesList() {
       const container = document.getElementById('notes-list-container');
-      const notedItems = getSortedNotedItems();
+      if (!container) return;
 
-      if (groupNotes.length === 0 && notedItems.length === 0) {
-        container.innerHTML = `<div class="text-center py-8 text-xs text-stone-400">目前尚無個人筆記，請先在清單中勾選卡片再建立群組筆記。</div>`;
+      if (!groupNotes || groupNotes.length === 0) {
+        container.innerHTML = `<div class="py-10 text-center text-xs text-stone-400">尚未建立任何群組筆記。<br/>勾選多張圖鑑卡片後點擊「加入個人筆記」，即可建立並在同一張地圖上預覽所有地點！</div>`;
         return;
       }
 
-      const groupHtml = groupNotes.map((g) => {
-        const linkedItems = g.itemIds.map((id) => items.find((i) => i.id === id)).filter(Boolean);
+      container.innerHTML = groupNotes.map((g) => {
+        const linkedItems = (g.itemIds || [])
+          .map((id) => items.find((i) => i.id === id))
+          .filter(Boolean);
+        const coordCount = linkedItems.filter(
+          (it) => it.lat != null && it.lng != null && !isNaN(Number(it.lat)) && !isNaN(Number(it.lng))
+        ).length;
+
         return `
-          <div class="rounded-xl bg-amber-50/50 border border-amber-200 overflow-hidden">
-            <div class="px-4 py-3 bg-amber-100/70 border-b border-amber-200/80 flex flex-wrap items-center justify-between gap-2">
+          <div class="rounded-xl border border-stone-200 bg-white overflow-hidden shadow-sm">
+            <div class="px-4 py-3 bg-amber-50/70 border-b border-stone-100 flex flex-wrap items-center justify-between gap-2">
               <div class="min-w-0">
                 <div class="text-sm font-bold text-stone-900 truncate">${escapeHtml(g.title)}</div>
-                <div class="text-[11px] text-amber-900/80">共包含 ${linkedItems.length} 筆圖鑑地點</div>
+                ${g.content ? `<div class="text-xs text-stone-600 mt-0.5">${escapeHtml(g.content)}</div>` : ''}
               </div>
               <div class="flex items-center gap-1.5 shrink-0">
-                <button onclick="openMultiMapForGroup('${g.id}')" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition cursor-pointer">
-                  地圖預覽 (${linkedItems.length})
+                <button
+                  type="button"
+                  onclick="openGroupMapModal('${g.id}')"
+                  class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold transition cursor-pointer"
+                >
+                  地圖預覽 (${coordCount}/${linkedItems.length})
                 </button>
-                <button onclick="deleteGroupNote('${g.id}')" class="px-2 py-1.5 rounded-lg text-stone-500 hover:text-red-600 hover:bg-red-50 text-xs transition cursor-pointer">刪除</button>
+                <button
+                  type="button"
+                  onclick="deleteGroupNote('${g.id}')"
+                  class="px-2 py-1 rounded-lg bg-white border border-stone-200 hover:bg-red-50 hover:text-red-600 text-stone-500 text-[11px] font-medium transition cursor-pointer"
+                >
+                  刪除
+                </button>
               </div>
             </div>
-            ${g.content ? `<div class="px-4 py-2.5 text-xs text-stone-700 bg-white border-b border-amber-100 whitespace-pre-line">${escapeHtml(g.content)}</div>` : ''}
             <div class="p-3 space-y-1.5 bg-white/80">
               ${linkedItems.map((it, idx) => `
-                <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-stone-50 border border-stone-200/80 text-xs">
-                  <div class="min-w-0">
-                    <span class="inline-flex items-center justify-center w-4 h-4 rounded-full bg-stone-800 text-white text-[10px] font-bold mr-1.5">${idx + 1}</span>
-                    <span class="font-bold text-stone-800">${escapeHtml(it.brand?.zh || '')}</span>
-                    <span class="text-stone-500">｜${escapeHtml(it.item?.zh || '')}</span>
-                    ${it.branch?.zh ? `<div class="text-[11px] text-stone-400 pl-6 truncate">${escapeHtml(it.branch.zh)}</div>` : ''}
+                <div
+                  draggable="true"
+                  data-group-item="true"
+                  data-group-id="${g.id}"
+                  data-item-id="${it.id}"
+                  ondragstart="handleGroupItemDragStart(event, '${g.id}', '${it.id}')"
+                  ondragend="handleGroupItemDragEnd(event)"
+                  ondragover="handleGroupItemDragOver(event, '${g.id}')"
+                  ondrop="handleGroupItemDrop(event, '${g.id}', '${it.id}')"
+                  class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-stone-50 border border-stone-200/80 text-xs transition select-none"
+                >
+                  <div class="flex items-center gap-2 min-w-0">
+                    <span
+                      ontouchstart="handleGroupItemTouchStart(event, '${g.id}', '${it.id}')"
+                      ontouchmove="handleGroupItemTouchMove(event)"
+                      ontouchend="handleGroupItemTouchEnd()"
+                      ontouchcancel="handleGroupItemTouchEnd()"
+                      class="cursor-grab active:cursor-grabbing text-stone-400 hover:text-stone-700 px-1 py-1 touch-none text-sm leading-none shrink-0"
+                      title="按住拖移排序"
+                    >⋮⋮</span>
+                    <div class="flex flex-col gap-0.5 shrink-0">
+                      <button type="button" onclick="moveGroupNoteItem('${g.id}', '${it.id}', -1)" ${idx === 0 ? 'disabled' : ''} class="px-1 py-0.2 rounded bg-stone-200/80 hover:bg-stone-300 disabled:opacity-30 text-[9px] font-bold text-stone-700 leading-tight cursor-pointer">▲</button>
+                      <button type="button" onclick="moveGroupNoteItem('${g.id}', '${it.id}', 1)" ${idx === linkedItems.length - 1 ? 'disabled' : ''} class="px-1 py-0.2 rounded bg-stone-200/80 hover:bg-stone-300 disabled:opacity-30 text-[9px] font-bold text-stone-700 leading-tight cursor-pointer">▼</button>
+                    </div>
+                    <div class="min-w-0">
+                      <span class="inline-flex items-center justify-center w-4 h-4 rounded-full bg-stone-800 text-white text-[10px] font-bold mr-1.5">${idx + 1}</span>
+                      <span class="font-bold text-stone-800">${escapeHtml(it.brand?.zh || '')}</span>
+                      <span class="text-stone-500">｜${escapeHtml(it.item?.zh || '')}</span>
+                      ${it.branch?.zh ? `<div class="text-[11px] text-stone-400 pl-6 truncate">${escapeHtml(it.branch.zh)}</div>` : ''}
+                    </div>
                   </div>
-                  <button onclick="removeItemFromGroupNote('${g.id}', '${it.id}')" class="text-[11px] text-stone-400 hover:text-red-600 shrink-0 cursor-pointer">移除</button>
+                  <button type="button" onclick="removeItemFromGroupNote('${g.id}', '${it.id}')" class="text-[11px] text-stone-400 hover:text-red-600 shrink-0 cursor-pointer">移除</button>
                 </div>
               `).join('') || `<div class="text-[11px] text-stone-400 text-center py-2">此群組內已無項目</div>`}
             </div>
           </div>
         `;
       }).join('');
-
-      const individualHtml = notedItems.length > 0 ? `
-        <div class="pt-2">
-          <div class="text-[11px] font-bold text-stone-400 uppercase tracking-wider mb-2">單筆卡片筆記</div>
-          <div class="space-y-3">
-            ${notedItems.map((item, idx) => {
-              const isExpanded = expandedNoteIds.has(item.id);
-              const mapQuery = item.mapsQuery || item.branch?.ja || item.branch?.zh || item.branch?.en || '';
-              const googleMapsUrl = mapQuery ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapQuery)}` : '';
-              return `
-                <div
-                  draggable="true"
-                  ondragstart="handleNoteDragStart(event, '${item.id}')"
-                  ondragover="handleNoteDragOver(event)"
-                  ondrop="handleNoteDrop(event, '${item.id}')"
-                  class="rounded-xl bg-stone-50 border border-stone-200 overflow-hidden transition"
-                >
-                  <div class="px-3 py-2.5 flex items-center justify-between gap-2 bg-white border-b border-stone-100">
-                    <div class="flex items-center gap-1.5 min-w-0">
-                      <span class="hidden sm:inline cursor-grab active:cursor-grabbing text-stone-400 hover:text-stone-600 select-none text-sm" title="拖移改變順序">⋮⋮</span>
-                      <div class="flex items-center gap-0.5 shrink-0">
-                        <button onclick="moveNoteItem('${item.id}', -1)" ${idx === 0 ? 'disabled' : ''} class="px-1.5 py-0.5 rounded bg-stone-100 hover:bg-stone-200 disabled:opacity-30 text-[10px] font-bold text-stone-600 cursor-pointer">↑</button>
-                        <button onclick="moveNoteItem('${item.id}', 1)" ${idx === notedItems.length - 1 ? 'disabled' : ''} class="px-1.5 py-0.5 rounded bg-stone-100 hover:bg-stone-200 disabled:opacity-30 text-[10px] font-bold text-stone-600 cursor-pointer">↓</button>
-                      </div>
-                      <button onclick="toggleNoteCardExpand('${item.id}')" class="text-left text-xs font-bold text-stone-900 truncate hover:text-indigo-700 transition cursor-pointer ml-1">
-                        ${escapeHtml(item.brand?.zh || '')}｜${escapeHtml(item.item?.zh || '')}
-                      </button>
-                    </div>
-                    <div class="flex items-center gap-2 shrink-0">
-                      <button onclick="toggleNoteCardExpand('${item.id}')" class="text-[11px] text-indigo-600 hover:text-indigo-800 font-medium cursor-pointer">${isExpanded ? '收合' : '資訊'}</button>
-                      <button onclick="clearItemNote('${item.id}')" class="text-[11px] text-stone-400 hover:text-red-600 cursor-pointer">清除</button>
-                    </div>
-                  </div>
-                  ${isExpanded ? `
-                    <div class="px-3.5 py-3 bg-indigo-50/40 border-b border-stone-200/70 text-xs text-stone-700 space-y-1.5">
-                      <div><span class="font-semibold text-stone-500">品項（中/日/英）：</span>${escapeHtml(item.item?.zh || '-')} / ${escapeHtml(item.item?.ja || '-')} / ${escapeHtml(item.item?.en || '-')}</div>
-                      ${item.priceJpy ? `<div><span class="font-semibold text-stone-500">價格：</span>¥${Number(item.priceJpy).toLocaleString()}（約 NT$${Math.round(item.priceJpy * jpyToTwdRate).toLocaleString()}）</div>` : ''}
-                      ${item.description ? `<div><span class="font-semibold text-stone-500">說明：</span>${escapeHtml(item.description)}</div>` : ''}
-                      ${item.recommend ? `<div class="text-emerald-800"><span class="font-semibold">★ 推薦購買：</span>${escapeHtml(item.recommend)}</div>` : ''}
-                      ${item.branch?.zh ? `<div><span class="font-semibold text-stone-500">分店：</span>${escapeHtml(item.branch.zh)} ${item.branch?.ja ? `(${escapeHtml(item.branch.ja)})` : ''}</div>` : ''}
-                      ${googleMapsUrl ? `<a href="${googleMapsUrl}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-emerald-700 font-semibold underline mt-1">開啟 Google Maps 導航</a>` : ''}
-                    </div>
-                  ` : ''}
-                  <div class="p-3">
-                    <textarea rows="2" placeholder="在此輸入個人筆記，離開輸入框會自動儲存..." onblur="updateSingleNote('${item.id}', this.value)" class="w-full px-2.5 py-1.5 rounded-lg bg-white border border-stone-200 text-xs text-stone-800 focus:outline-none focus:ring-2 focus:ring-amber-400/40 resize-y">${escapeHtml(item.note || '')}</textarea>
-                  </div>
-                </div>
-              `;
-            }).join('')}
-          </div>
-        </div>
-      ` : '';
-
-      container.innerHTML = groupHtml + individualHtml;
     }
 
-    function toggleNoteCardExpand(id) {
-      if (expandedNoteIds.has(id)) expandedNoteIds.delete(id);
-      else expandedNoteIds.add(id);
-      renderNotesList();
-    }
-
-    function updateSingleNote(id, newValue) {
-      const item = items.find((i) => i.id === id);
-      if (!item || (item.note || '') === newValue) return;
-      item.note = newValue;
-      if (window.cloudSaveItem) window.cloudSaveItem(item);
-      saveItemsToStorage();
-      renderCards();
-      showToast('筆記已自動儲存', 'success');
-    }
-
-    function handleNoteDragStart(event, id) {
-      draggedNoteId = id;
-      event.dataTransfer.effectAllowed = 'move';
-    }
-
-    function handleNoteDragOver(event) {
-      event.preventDefault();
-      event.dataTransfer.dropEffect = 'move';
-    }
-
-    function handleNoteDrop(event, targetId) {
-      event.preventDefault();
-      if (!draggedNoteId || draggedNoteId === targetId) return;
-      const notedItems = getSortedNotedItems();
-      const fromIdx = notedItems.findIndex((i) => i.id === draggedNoteId);
-      const toIdx = notedItems.findIndex((i) => i.id === targetId);
-      if (fromIdx === -1 || toIdx === -1) return;
-      const [moved] = notedItems.splice(fromIdx, 1);
-      notedItems.splice(toIdx, 0, moved);
-      notedItems.forEach((it, idx) => {
-        it.noteOrder = idx;
-        if (window.cloudSaveItem) window.cloudSaveItem(it);
-      });
-      saveItemsToStorage();
-      draggedNoteId = null;
-      renderNotesList();
-      showToast('已更新筆記排序', 'info');
-    }
-
-    function clearItemNote(id) {
-      const item = items.find((i) => i.id === id);
-      if (!item) return;
-      item.note = '';
-      expandedNoteIds.delete(id);
-      if (window.cloudSaveItem) window.cloudSaveItem(item);
-      saveItemsToStorage();
-      renderNotesList();
-      renderCards();
-    }
-
-    // Render Cards Grid
-    function renderCards() {
-      const searchVal = document.getElementById('search-input').value.trim().toLowerCase();
-      document.getElementById('clear-search-btn').classList.toggle('hidden', !searchVal);
-      const distFilter = document.getElementById('distance-filter').value;
-      const sortMode = document.getElementById('sort-select')?.value || 'default';
-
-      const pendingCountEl = document.getElementById('pending-count');
-      if (pendingCountEl) pendingCountEl.textContent = items.filter((i) => i.status === 'pending').length;
-      const customCountEl = document.getElementById('custom-count');
-      if (customCountEl) customCountEl.textContent = items.filter((i) => i.status !== 'pending').length;
-      const purchasedCountEl = document.getElementById('purchased-count');
-      if (purchasedCountEl) purchasedCountEl.textContent = items.filter((i) => i.purchased).length;
-      const unboughtCountEl = document.getElementById('unbought-count');
-      if (unboughtCountEl) unboughtCountEl.textContent = items.filter((i) => !i.purchased).length;
-      const favCountEl = document.getElementById('fav-count');
-      if (favCountEl) favCountEl.textContent = items.filter((i) => i.favorite).length;
-
-      let filtered = items.filter((item) => {
-        if (showFavoritesOnly && !item.favorite) return false;
-        if (showUnboughtOnly && item.purchased) return false;
-        if (activeCategory !== '全部' && item.category !== activeCategory) return false;
-        const adjDist = getAdjustedDistance(item);
-        if (distFilter === 'unspecified') {
-          if (adjDist !== null) return false;
-        } else if (distFilter !== 'all') {
-          if (adjDist === null || adjDist > Number(distFilter)) return false;
-        }
-        if (searchVal) {
-          const hay = [
-            item.brand?.zh, item.brand?.ja, item.brand?.en,
-            item.item?.zh, item.item?.ja, item.item?.en,
-            item.branch?.zh, item.branch?.ja, item.branch?.en,
-            item.description, item.recommend, item.category, item.sourceUrl, item.note
-          ].filter(Boolean).join(' ').toLowerCase();
-          if (!hay.includes(searchVal)) return false;
-        }
-        return true;
-      });
-
-      if (sortMode === 'distance') {
-        filtered.sort((a, b) => {
-          const da = getAdjustedDistance(a);
-          const db = getAdjustedDistance(b);
-          if (da === null && db === null) return 0;
-          if (da === null) return 1;
-          if (db === null) return -1;
-          return da - db;
-        });
-      } else {
-        // Default: keep unbought items on top, purchased at bottom
-        filtered.sort((a, b) => (a.purchased ? 1 : 0) - (b.purchased ? 1 : 0));
-      }
-
-      // Calculate budget subtotal for filtered items
-      const totalJpy = filtered.reduce((sum, it) => sum + (Number(it.priceJpy) || 0), 0);
-      const totalTwd = Math.round(totalJpy * jpyToTwdRate);
-      const budgetEl = document.getElementById('budget-summary');
-      if (budgetEl) {
-        budgetEl.textContent = `預算小計：¥${totalJpy.toLocaleString()}（約 NT$${totalTwd.toLocaleString()}）`;
-      }
-
-      document.getElementById('visible-count').textContent = filtered.length;
-      const grid = document.getElementById('cards-grid');
-      const empty = document.getElementById('empty-state');
-
-      if (filtered.length === 0) {
-        grid.innerHTML = '';
-        empty.classList.remove('hidden');
-        return;
-      }
-
-      empty.classList.add('hidden');
-      grid.innerHTML = filtered.map((item) => buildCardHtml(item)).join('');
-    }
-
-    function buildCardHtml(item) {
-      const adjDist = getAdjustedDistance(item);
-      const isPending = item.status === 'pending';
-      const isPurchased = Boolean(item.purchased);
-      const mapQuery = item.mapsQuery || item.branch?.ja || item.branch?.zh || item.branch?.en || '';
-      const hasMap = Boolean(mapQuery && !isPending);
-      const googleMapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapQuery)}`;
-      const fallbackImg = 'https://placehold.co/600x400/f5f5f4/78716c?text=No+Image';
-
-      const badgeHtml = isPending
-        ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800 border border-amber-200/80 shadow-sm">待解析</span>`
-        : `<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200/80 shadow-sm">已建立</span>`;
-
-      const priceHtml = item.priceJpy
-        ? `<span class="inline-flex items-center px-2 py-0.5 rounded-md bg-stone-100 text-stone-800 text-xs font-semibold">¥${Number(item.priceJpy).toLocaleString()} <span class="text-stone-500 font-normal ml-1">≈ NT$${Math.round(item.priceJpy * jpyToTwdRate).toLocaleString()}</span></span>`
-        : '';
-
-      return `
-        <article class="catalog-card bg-white rounded-2xl border ${isPurchased ? 'border-stone-200 opacity-65' : isPending ? 'border-amber-200/90' : 'border-stone-200/80'} overflow-hidden flex flex-col shadow-sm">
-          <!-- Image Area -->
-          <div class="relative aspect-[16/10] bg-stone-100 overflow-hidden">
-            <img src="${escapeHtml(item.imageUrl || fallbackImg)}" alt="${escapeHtml(item.item?.zh || '商品圖片')}" onerror="this.src='${fallbackImg}'" class="w-full h-full object-cover ${isPurchased ? 'grayscale-[40%]' : ''}" />
-            <div class="absolute top-3 left-3 flex flex-wrap gap-1.5 items-center">
-              <label class="w-6 h-6 rounded-full bg-white/90 backdrop-blur border border-stone-200 flex items-center justify-center cursor-pointer shadow-sm" title="勾選加入筆記">
-                <input type="checkbox" ${selectedIds.has(item.id) ? 'checked' : ''} onchange="toggleSelectCard('${item.id}')" class="accent-stone-900 w-3.5 h-3.5 cursor-pointer" />
-              </label>
-              ${badgeHtml}
-              <span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-white/90 backdrop-blur text-stone-700 shadow-sm">${escapeHtml(item.category)}</span>
-            </div>
-            <button onclick="toggleFavorite('${item.id}')" title="${item.favorite ? '取消最愛' : '加入我的最愛'}" class="absolute top-3 right-3 w-8 h-8 rounded-full bg-white/90 backdrop-blur flex items-center justify-center shadow-sm hover:scale-105 transition cursor-pointer">
-              <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 ${item.favorite ? 'text-rose-500 fill-rose-500' : 'text-stone-400'}" fill="${item.favorite ? 'currentColor' : 'none'}" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
-              </svg>
-            </button>
-            <div class="absolute bottom-3 left-3">
-              <button onclick="togglePurchased('${item.id}')" class="px-2.5 py-1 rounded-full text-[11px] font-semibold backdrop-blur shadow-sm transition cursor-pointer ${isPurchased ? 'bg-emerald-600 text-white' : 'bg-white/90 text-stone-700 hover:bg-emerald-50'}">
-                ${isPurchased ? '✓ 已購買' : '○ 標記已買'}
-              </button>
-            </div>
-            ${adjDist !== null ? `
-              <div class="absolute bottom-3 right-3 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-stone-900/80 text-white backdrop-blur flex items-center gap-1">
-                ${adjDist} km
-              </div>
-            ` : ''}
-          </div>
-
-          <!-- Content Area -->
-          <div class="p-4 sm:p-5 flex-1 flex flex-col gap-3">
-            <div class="flex items-start justify-between gap-2">
-              <div>
-                <div class="text-[10px] font-bold tracking-wider text-stone-400 uppercase">品牌 / Brand</div>
-                <div class="text-sm font-bold text-stone-900">${escapeHtml(item.brand?.zh || '-')}</div>
-                <div class="text-[11px] text-stone-500 flex flex-wrap gap-x-2">
-                  ${item.brand?.ja ? `<span>JP: ${escapeHtml(item.brand.ja)}</span>` : ''}
-                  ${item.brand?.en ? `<span>EN: ${escapeHtml(item.brand.en)}</span>` : ''}
-                </div>
-              </div>
-              ${priceHtml}
-            </div>
-
-            <div class="bg-stone-50 rounded-xl p-3 border border-stone-100">
-              <div class="text-[10px] font-bold tracking-wider text-stone-400 uppercase mb-0.5">品項 / Item</div>
-              <h3 class="text-base font-bold text-stone-900 leading-snug ${isPurchased ? 'line-through decoration-stone-400' : ''}">${escapeHtml(item.item?.zh || '-')}</h3>
-              <div class="text-xs text-stone-500 mt-1 space-y-0.5">
-                ${item.item?.ja ? `<div><span class="font-medium text-stone-400">日：</span>${escapeHtml(item.item.ja)}</div>` : ''}
-                ${item.item?.en ? `<div><span class="font-medium text-stone-400">英：</span>${escapeHtml(item.item.en)}</div>` : ''}
-              </div>
-            </div>
-
-            <div class="text-xs sm:text-sm text-stone-600 leading-relaxed space-y-2">
-              <p>${escapeHtml(item.description || '尚無中文說明')}</p>
-              ${item.recommend ? `<div class="text-xs bg-emerald-50/70 text-emerald-900 rounded-lg px-2.5 py-2 border border-emerald-100"><span class="font-bold">★ 推薦購買：</span>${escapeHtml(item.recommend)}</div>` : ''}
-              ${item.note ? `<div class="text-xs bg-amber-50/80 text-amber-900 rounded-lg px-2.5 py-2 border border-amber-200/70 whitespace-pre-line"><span class="font-bold">筆記：</span>${escapeHtml(item.note)}</div>` : ''}
-            </div>
-
-            <div class="mt-auto pt-2 border-t border-stone-100">
-              <div class="text-[10px] font-bold tracking-wider text-stone-400 uppercase mb-0.5">分店 / Branch</div>
-              <div class="text-xs text-stone-700 font-medium">${escapeHtml(item.branch?.zh || '未指定')}</div>
-              ${item.branch?.ja ? `<div class="text-[11px] text-stone-500">日：${escapeHtml(item.branch.ja)}</div>` : ''}
-              ${item.branch?.en ? `<div class="text-[11px] text-stone-500">英：${escapeHtml(item.branch.en)}</div>` : ''}
-            </div>
-          </div>
-
-          <!-- Footer Actions -->
-          <div class="px-4 sm:px-5 py-3 bg-stone-50/80 border-t border-stone-100 flex flex-wrap items-center justify-between gap-2">
-            <div class="flex items-center gap-1.5">
-              ${item.sourceUrl ? `
-                <a href="${escapeHtml(item.sourceUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white border border-stone-200 hover:bg-stone-100 text-stone-700 text-xs font-medium transition">開啟連結</a>
-              ` : ''}
-              ${hasMap ? `
-                <a href="${googleMapsUrl}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium transition">Google Maps</a>
-                <button onclick="openMapModal('${item.id}')" class="px-2.5 py-1.5 rounded-lg bg-white border border-stone-200 hover:bg-stone-100 text-stone-700 text-xs font-medium transition cursor-pointer">預覽</button>
-              ` : ''}
-            </div>
-            <div class="flex items-center gap-1">
-              ${isPending ? `<button onclick="rerunSearchOnCard('${item.id}')" class="px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium transition cursor-pointer">解析</button>` : ''}
-              <button onclick="openEditModal('${item.id}')" class="px-2.5 py-1.5 rounded-lg ${isPending ? 'bg-amber-500 hover:bg-amber-600 text-white' : 'bg-white border border-stone-200 hover:bg-stone-100 text-stone-700'} text-xs font-medium transition cursor-pointer">${isPending ? '補資料' : '編輯'}</button>
-              <button onclick="deleteItem('${item.id}')" title="刪除" class="p-1.5 rounded-lg text-stone-400 hover:text-red-600 hover:bg-red-50 transition cursor-pointer">
-                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                </svg>
-              </button>
-            </div>
-          </div>
-        </article>
-      `;
-    }
-
-    // Clear Confirm Modal
-    function openClearConfirmModal() {
-      document.getElementById('clear-confirm-modal').classList.remove('hidden');
-    }
-    function closeClearConfirmModal() {
-      document.getElementById('clear-confirm-modal').classList.add('hidden');
-    }
-    function confirmClearAllItems() {
-      items = [];
-      window.items = items;
-      saveItemsToStorage();
-      clearAllFilters();
-      closeClearConfirmModal();
-      showToast('已清空目前顯示清單', 'info');
-    }
-
-    // Add / Edit Modal Controls
-    function openAddModal() {
-      document.getElementById('modal-title').textContent = '新增素材（網址 / 圖片自動新增）';
-      document.getElementById('item-form').reset();
-      document.getElementById('edit-item-id').value = '';
-      document.getElementById('edit-item-status').value = 'custom';
-      document.getElementById('form-lat').value = '';
-      document.getElementById('form-lng').value = '';
-      document.getElementById('form-price-jpy').value = '';
-      document.getElementById('input-source-url').value = '';
-      document.getElementById('input-raw-text').value = '';
-      document.getElementById('ai-status-text').textContent = '';
-      document.getElementById('grounding-sources-box').classList.add('hidden');
-      resetStepIndicators();
-      clearUploadedImage();
-      switchImportTab('url');
-      document.getElementById('item-modal').classList.remove('hidden');
-    }
-
-    function openEditModal(id) {
-      const item = items.find((i) => i.id === id);
-      if (!item) return;
-      document.getElementById('modal-title').textContent = item.status === 'pending' ? '編輯 / 補上圖片與資訊' : '編輯採購項目';
-      document.getElementById('edit-item-id').value = item.id;
-      document.getElementById('edit-item-status').value = item.status === 'pending' ? 'custom' : item.status;
-      document.getElementById('form-lat').value = item.lat ?? '';
-      document.getElementById('form-lng').value = item.lng ?? '';
-      document.getElementById('form-price-jpy').value = item.priceJpy ?? '';
-      document.getElementById('input-source-url').value = item.sourceUrl || '';
-      document.getElementById('input-raw-text').value = '';
-      document.getElementById('ai-status-text').textContent = '';
-      document.getElementById('grounding-sources-box').classList.add('hidden');
-      resetStepIndicators();
-      clearUploadedImage();
-
-      document.getElementById('form-category').value = item.category === '待解析素材' ? '美食' : (item.category || '美食');
-      document.getElementById('form-distance').value = item.distanceKm ?? '';
-      document.getElementById('form-image-url').value = item.imageUrl && !item.imageUrl.startsWith('data:') ? item.imageUrl : '';
-      document.getElementById('form-brand-zh').value = item.brand?.zh || '';
-      document.getElementById('form-brand-ja').value = item.brand?.ja || '';
-      document.getElementById('form-brand-en').value = item.brand?.en || '';
-      document.getElementById('form-item-zh').value = item.item?.zh || '';
-      document.getElementById('form-item-ja').value = item.item?.ja || '';
-      document.getElementById('form-item-en').value = item.item?.en || '';
-      document.getElementById('form-desc').value = item.description || '';
-      document.getElementById('form-recommend').value = item.recommend || '';
-      document.getElementById('form-branch-zh').value = item.branch?.zh || '';
-      document.getElementById('form-branch-ja').value = item.branch?.ja || '';
-      document.getElementById('form-branch-en').value = item.branch?.en || '';
-      document.getElementById('form-maps-query').value = item.mapsQuery || '';
-
-      document.getElementById('item-modal').classList.remove('hidden');
-    }
-
-    function rerunSearchOnCard(id) {
-      openEditModal(id);
-      runAiAutoParse();
-    }
-
-    function closeModal() {
-      document.getElementById('item-modal').classList.add('hidden');
-    }
-
-    function switchImportTab(mode) {
-      currentImportMode = mode;
-      ['url', 'text', 'image'].forEach((m) => {
-        const tab = document.getElementById(`tab-${m}`);
-        const panel = document.getElementById(`panel-${m}`);
-        if (!tab || !panel) return;
-        const isActive = m === mode;
-        panel.classList.toggle('hidden', !isActive);
-        tab.className = isActive
-          ? 'px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-stone-900 text-white transition cursor-pointer'
-          : 'px-3.5 py-1.5 rounded-lg text-xs font-semibold text-stone-600 hover:bg-stone-200/70 transition cursor-pointer';
-      });
-    }
-
-    function resetStepIndicators() {
-      [1, 2, 3].forEach((n) => {
-        const el = document.getElementById(`step-${n}`);
-        if (el) el.className = 'px-2.5 py-1 rounded-full bg-stone-100 text-stone-400';
-      });
-    }
-
-    function setStepActive(step) {
-      [1, 2, 3].forEach((n) => {
-        const el = document.getElementById(`step-${n}`);
-        if (!el) return;
-        if (n < step) el.className = 'px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700 font-medium';
-        else if (n === step) el.className = 'px-2.5 py-1 rounded-full bg-indigo-600 text-white font-semibold';
-        else el.className = 'px-2.5 py-1 rounded-full bg-stone-100 text-stone-400';
-      });
-    }
-
-    // Image Upload with HEIC Conversion & Compression
-    async function handleImageUpload(event) {
-      let file = event.target.files?.[0];
-      if (!file) return;
-
-      const isHeic = file.type === 'image/heic' || file.type === 'image/heif' || /\.(heic|heif)$/i.test(file.name);
-      if (isHeic) {
-        if (typeof heic2any === 'undefined') {
-          showToast('HEIC 轉檔元件載入失敗，請改用 JPG/PNG', 'error');
-          return;
-        }
-        try {
-          showToast('偵測到 HEIC 格式，正在自動轉檔為 JPEG...', 'info');
-          const converted = await heic2any({ blob: file, toType: 'image/jpeg', quality: 0.85 });
-          file = Array.isArray(converted) ? converted[0] : converted;
-        } catch (err) {
-          showToast('HEIC 轉檔失敗，請改用 JPG 或 PNG 圖片', 'error');
-          return;
-        }
-      }
-
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        const img = new Image();
-        img.onload = () => {
-          const maxDim = 800;
-          let w = img.width, h = img.height;
-          if (w > maxDim || h > maxDim) {
-            if (w > h) { h = Math.round((h * maxDim) / w); w = maxDim; }
-            else { w = Math.round((w * maxDim) / h); h = maxDim; }
-          }
-          const canvas = document.createElement('canvas');
-          canvas.width = w;
-          canvas.height = h;
-          canvas.getContext('2d').drawImage(img, 0, 0, w, h);
-          const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.72);
-          currentUploadedMime = 'image/jpeg';
-          currentUploadedBase64 = compressedDataUrl.split(',')[1] || '';
-
-          document.getElementById('upload-preview-img').src = compressedDataUrl;
-          document.getElementById('upload-placeholder').classList.add('hidden');
-          document.getElementById('upload-preview-wrap').classList.remove('hidden');
-          if (isHeic) showToast('HEIC 圖片已自動轉檔並壓縮完成！', 'success');
-        };
-        img.src = e.target.result;
-      };
-      reader.readAsDataURL(file);
-    }
-
-    function clearUploadedImage() {
-      currentUploadedBase64 = '';
-      currentUploadedMime = '';
-      const input = document.getElementById('image-file-input');
-      if (input) input.value = '';
-      const previewImg = document.getElementById('upload-preview-img');
-      if (previewImg) previewImg.src = '';
-      document.getElementById('upload-placeholder')?.classList.remove('hidden');
-      document.getElementById('upload-preview-wrap')?.classList.add('hidden');
-    }
-
-    async function fetchAndCompressImageUrl(url, maxDim = 800, quality = 0.72) {
-      return new Promise((resolve) => {
-        if (!url || !/^https?:\/\//i.test(url)) return resolve(null);
-        const img = new Image();
-        img.crossOrigin = 'anonymous';
-        const timer = setTimeout(() => resolve(null), 8000);
-        img.onload = () => {
-          clearTimeout(timer);
-          try {
-            let w = img.width, h = img.height;
-            if (w > maxDim || h > maxDim) {
-              if (w > h) { h = Math.round((h * maxDim) / w); w = maxDim; }
-              else { w = Math.round((w * maxDim) / h); h = maxDim; }
-            }
-            const canvas = document.createElement('canvas');
-            canvas.width = w;
-            canvas.height = h;
-            canvas.getContext('2d').drawImage(img, 0, 0, w, h);
-            resolve(canvas.toDataURL('image/jpeg', quality));
-          } catch (e) {
-            resolve(null);
-          }
-        };
-        img.onerror = () => { clearTimeout(timer); resolve(null); };
-        img.src = url;
-      });
-    }
-
-    async function runAiAutoParse() {
-      const urlVal = document.getElementById('input-source-url').value.trim();
-      const textVal = document.getElementById('input-raw-text').value.trim();
-      const statusEl = document.getElementById('ai-status-text');
-      const sourcesBox = document.getElementById('grounding-sources-box');
-      const sourcesList = document.getElementById('grounding-sources-list');
-      const btn = document.getElementById('ai-parse-btn');
-
-      if (!urlVal && !textVal && !currentUploadedBase64) {
-        showToast('請先貼上網址、貼文內文或上傳圖片再進行解析', 'error');
-        return;
-      }
-
-      btn.disabled = true;
-      sourcesBox.classList.add('hidden');
-      sourcesList.innerHTML = '';
-      setStepActive(1);
-      statusEl.textContent = '步驟 1/3：正在讀取圖片與文字素材...';
-
-      const promptText = `你是一個專業的日本與台灣旅遊採購整理助理。請使用 Google Search 連網搜尋查證以下提供的連結、貼文內文或圖片內容，找出真實的品牌、品項、官方日/英名稱、參考日幣價格與分店地址。
-來源網址：${urlVal || '無'}
-補充文字/關鍵字：${textVal || '無'}
-
-重要規則：
-1. 絕對不可編造不存在的品牌、品項或地址。如果僅憑網址（例如 Threads 反爬蟲）且沒有足夠線索導致查無真實商品資訊，請將 "insufficientInfo" 設為 true。
-2. 若有查證到真實資訊，請以繁體中文撰寫 description 與 recommend。
-3. category 只能是以下之一：藥妝、伴手禮、美食、雜貨、服飾、其他。
-4. 請只輸出合法的 JSON 物件（不要包含 Markdown 標記）：
-{
-  "insufficientInfo": boolean,
-  "reason": "",
-  "category": "藥妝|伴手禮|美食|雜貨|服飾|其他",
-  "brandZh": "", "brandJa": "", "brandEn": "",
-  "itemZh": "", "itemJa": "", "itemEn": "",
-  "priceJpy": null,
-  "description": "", "recommend": "",
-  "branchZh": "", "branchJa": "", "branchEn": "",
-  "mapsQuery": "", "imageUrl": "",
-  "lat": null, "lng": null
-}`;
-
-      const parts = [{ text: promptText }];
-      if (currentUploadedBase64) {
-        parts.push({ inlineData: { mimeType: currentUploadedMime || 'image/jpeg', data: currentUploadedBase64 } });
-      }
-
-      try {
-        setStepActive(2);
-        statusEl.textContent = '步驟 2/3：正在呼叫 Google Search Grounding 連網搜尋查證...';
-        let usedFallback = false;
-        let response = await fetch(WORKER_API_URL, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{ parts }],
-            tools: [{ google_search: {} }],
-          }),
-        });
-
-        // 若遇到 429 免費搜尋額度上限，自動降級移除 google_search 改用純圖片/文字辨識
-        if (response.status === 429) {
-          usedFallback = true;
-          statusEl.textContent = '步驟 2/3：連網搜尋額度已達上限 (429)，自動改用純圖片／文字辨識...';
-          response = await fetch(WORKER_API_URL, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              contents: [{ parts }],
-            }),
-          });
-        }
-
-        if (!response.ok) {
-          throw new Error(`HTTP ${response.status}`);
-        }
-
-        const data = await response.json();
-        const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-        const cleaned = rawText.replace(/```json/gi, '').replace(/```/g, '').trim();
-        const parsed = JSON.parse(cleaned);
-
-        if (parsed.insufficientInfo) {
-          setStepActive(1);
-          statusEl.textContent = `線索不足：${parsed.reason || '無法從目前素材確認真實商品資訊，請補充內文或截圖。'}`;
-          showToast('線索不足，請補充貼文內文或上傳截圖', 'error');
-          return;
-        }
-
-        setStepActive(3);
-        if (parsed.category) document.getElementById('form-category').value = parsed.category;
-        if (parsed.brandZh) document.getElementById('form-brand-zh').value = parsed.brandZh;
-        if (parsed.brandJa) document.getElementById('form-brand-ja').value = parsed.brandJa;
-        if (parsed.brandEn) document.getElementById('form-brand-en').value = parsed.brandEn;
-        if (parsed.itemZh) document.getElementById('form-item-zh').value = parsed.itemZh;
-        if (parsed.itemJa) document.getElementById('form-item-ja').value = parsed.itemJa;
-        if (parsed.itemEn) document.getElementById('form-item-en').value = parsed.itemEn;
-        if (parsed.priceJpy != null && !isNaN(Number(parsed.priceJpy))) {
-          document.getElementById('form-price-jpy').value = parsed.priceJpy;
-        }
-        if (parsed.description) document.getElementById('form-desc').value = parsed.description;
-        if (parsed.recommend) document.getElementById('form-recommend').value = parsed.recommend;
-        if (parsed.branchZh) document.getElementById('form-branch-zh').value = parsed.branchZh;
-        if (parsed.branchJa) document.getElementById('form-branch-ja').value = parsed.branchJa;
-        if (parsed.branchEn) document.getElementById('form-branch-en').value = parsed.branchEn;
-        if (parsed.mapsQuery) document.getElementById('form-maps-query').value = parsed.mapsQuery;
-        if (parsed.lat != null) document.getElementById('form-lat').value = parsed.lat;
-        if (parsed.lng != null) document.getElementById('form-lng').value = parsed.lng;
-        if (parsed.imageUrl && !currentUploadedBase64) {
-          document.getElementById('form-image-url').value = parsed.imageUrl;
-        }
-
-        const chunks = data?.candidates?.[0]?.groundingMetadata?.groundingChunks || [];
-        if (chunks.length > 0) {
-          sourcesList.innerHTML = chunks
-            .filter((c) => c.web?.uri)
-            .slice(0, 5)
-            .map((c) => `<li><a href="${escapeHtml(c.web.uri)}" target="_blank" rel="noopener noreferrer" class="underline">${escapeHtml(c.web.title || c.web.uri)}</a></li>`)
-            .join('');
-          if (sourcesList.innerHTML) sourcesBox.classList.remove('hidden');
-        }
-
-        if (usedFallback) {
-          statusEl.textContent = '已自動改用純圖片／文字辨識完成！請確認欄位（特別是價格與分店）後儲存。';
-          showToast('已自動改用純圖片／文字辨識完成！', 'success');
-        } else {
-          statusEl.textContent = '已完成連網搜尋與解析！請確認下方欄位後點擊「儲存到圖鑑」。';
-          showToast('AI 連網搜尋解析完成！', 'success');
-        }
-      } catch (err) {
-        console.error('AI parse error:', err);
-        statusEl.textContent = `解析失敗（${err.message || '未知錯誤'}），請稍後重試或手動填寫。`;
-        showToast(`解析失敗：${err.message || '未知錯誤'}`, 'error');
-      } finally {
-        btn.disabled = false;
-      }
-    }
-
-    // Embedded Map Preview Modal (Single Item Google Maps & Multi-Pin Leaflet Map)
-    function openMapModal(id) {
-      const item = items.find((i) => i.id === id);
-      if (!item) return;
-      const query = item.mapsQuery || item.branch?.ja || item.branch?.zh || item.branch?.en || '';
-      document.getElementById('map-modal-title').textContent = `${item.brand?.zh || ''}｜${item.branch?.zh || '分店位置'}`;
-      document.getElementById('map-modal-subtitle').textContent = item.branch?.ja || item.branch?.en || '';
-      document.getElementById('multi-map-container').classList.add('hidden');
-      document.getElementById('multi-map-legend').classList.add('hidden');
-      const iframe = document.getElementById('map-iframe');
-      iframe.classList.remove('hidden');
-      iframe.src = `https://maps.google.com/maps?q=${encodeURIComponent(query)}&t=&z=15&ie=UTF8&iwloc=&output=embed`;
-      document.getElementById('map-external-link').href = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
-      document.getElementById('map-modal').classList.remove('hidden');
-    }
-
-    function openMultiMapForGroup(groupId) {
+    function openGroupMapModal(groupId) {
       const group = groupNotes.find((g) => g.id === groupId);
       if (!group) return;
-      const linkedItems = group.itemIds.map((id) => items.find((i) => i.id === id)).filter(Boolean);
-      const coordItems = linkedItems.filter((it) => it.lat != null && it.lng != null && !isNaN(Number(it.lat)) && !isNaN(Number(it.lng)));
 
-      document.getElementById('map-modal-title').textContent = `${group.title}（多點地圖）`;
-      document.getElementById('map-modal-subtitle').textContent = `已標記 ${coordItems.length} / ${linkedItems.length} 個有座標的地點`;
+      const linkedItems = (group.itemIds || [])
+        .map((id) => items.find((i) => i.id === id))
+        .filter(Boolean);
+      const coordItems = linkedItems.filter(
+        (it) => it.lat != null && it.lng != null && !isNaN(Number(it.lat)) && !isNaN(Number(it.lng))
+      );
 
-      // 組合 Google Maps 多點路線導航連結
-      const waypoints = linkedItems.map((it) => it.mapsQuery || it.branch?.ja || it.branch?.zh || it.item?.zh).filter(Boolean);
-      const dirUrl = waypoints.length >= 2
-        ? `https://www.google.com/maps/dir/${waypoints.map((w) => encodeURIComponent(w)).join('/')}`
-        : waypoints.length === 1
-          ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(waypoints[0])}`
-          : '#';
-      document.getElementById('map-external-link').href = dirUrl;
+      document.getElementById('map-modal-title').textContent = `${group.title}（共 ${linkedItems.length} 個地點）`;
+      document.getElementById('map-modal-subtitle').textContent = `已定位座標：${coordItems.length} / ${linkedItems.length} 筆`;
 
-      document.getElementById('map-iframe').classList.add('hidden');
-      const mapEl = document.getElementById('multi-map-container');
-      mapEl.classList.remove('hidden');
-      const legendEl = document.getElementById('multi-map-legend');
-      legendEl.classList.remove('hidden');
-      legendEl.innerHTML = linkedItems.map((it, idx) => {
-        const hasCoord = it.lat != null && it.lng != null && !isNaN(Number(it.lat)) && !isNaN(Number(it.lng));
-        return `<span class="inline-flex items-center gap-1 mr-3 mb-1"><strong class="px-1.5 py-0.5 rounded-full bg-stone-800 text-white text-[10px]">${idx + 1}</strong> ${escapeHtml(it.brand?.zh || it.item?.zh || '未命名')} ${hasCoord ? '' : '<span class="text-amber-600">(尚無座標)</span>'}</span>`;
-      }).join('');
+      const iframe = document.getElementById('map-iframe');
+      const multiContainer = document.getElementById('multi-map-container');
+      const legend = document.getElementById('multi-map-legend');
+
+      iframe.classList.add('hidden');
+      iframe.src = '';
+      multiContainer.classList.remove('hidden');
+
+      if (legend) {
+        legend.classList.remove('hidden');
+        legend.innerHTML = linkedItems.map((it, idx) => {
+          const hasCoord = it.lat != null && it.lng != null && !isNaN(Number(it.lat)) && !isNaN(Number(it.lng));
+          return `<span class="inline-flex items-center gap-1 mr-3 mb-1"><span class="inline-flex items-center justify-center w-4 h-4 rounded-full ${hasCoord ? 'bg-emerald-600' : 'bg-stone-300'} text-white text-[10px] font-bold">${idx + 1}</span><span>${escapeHtml(it.brand?.zh || it.item?.zh || '未命名')}</span></span>`;
+        }).join('');
+      }
+
+      // Build Google Maps multi-stop route URL
+      const routeQueries = linkedItems
+        .map((it) => it.mapsQuery || it.branch?.ja || it.branch?.zh || it.brand?.zh || '')
+        .filter(Boolean);
+      const extLink = document.getElementById('map-external-link');
+      if (routeQueries.length >= 2) {
+        const origin = encodeURIComponent(routeQueries[0]);
+        const destination = encodeURIComponent(routeQueries[routeQueries.length - 1]);
+        const waypoints = routeQueries.slice(1, -1).map(encodeURIComponent).join('|');
+        extLink.href = `https://www.google.com/maps/dir/?api=1&origin=${origin}&destination=${destination}${waypoints ? `&waypoints=${waypoints}` : ''}`;
+      } else if (routeQueries.length === 1) {
+        extLink.href = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(routeQueries[0])}`;
+      } else {
+        extLink.href = 'https://www.google.com/maps';
+      }
 
       document.getElementById('map-modal').classList.remove('hidden');
 
@@ -1958,6 +1663,29 @@
         }
         leafletMap.invalidateSize();
       }, 100);
+    }
+
+    function openMapModal(id) {
+      const item = items.find((i) => i.id === id);
+      if (!item) return;
+      const query = item.mapsQuery || item.branch?.ja || item.branch?.zh || item.branch?.en || '';
+      const iframe = document.getElementById('map-iframe');
+      const multiContainer = document.getElementById('multi-map-container');
+      const legend = document.getElementById('multi-map-legend');
+
+      multiContainer.classList.add('hidden');
+      if (legend) legend.classList.add('hidden');
+      if (leafletMap) {
+        leafletMap.remove();
+        leafletMap = null;
+      }
+      iframe.classList.remove('hidden');
+
+      document.getElementById('map-modal-title').textContent = `${item.brand?.zh || ''}｜${item.branch?.zh || '分店位置'}`;
+      document.getElementById('map-modal-subtitle').textContent = item.branch?.ja || item.branch?.en || '';
+      iframe.src = `https://maps.google.com/maps?q=${encodeURIComponent(query)}&t=&z=15&ie=UTF8&iwloc=&output=embed`;
+      document.getElementById('map-external-link').href = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
+      document.getElementById('map-modal').classList.remove('hidden');
     }
 
     function closeMapModal() {
@@ -2042,23 +1770,6 @@
       saveItemsToStorage();
       renderCards();
       showToast('已刪除該筆項目', 'info');
-    }
-
-    // Embedded Map Preview Modal
-    function openMapModal(id) {
-      const item = items.find((i) => i.id === id);
-      if (!item) return;
-      const query = item.mapsQuery || item.branch?.ja || item.branch?.zh || item.branch?.en || '';
-      document.getElementById('map-modal-title').textContent = `${item.brand?.zh || ''}｜${item.branch?.zh || '分店位置'}`;
-      document.getElementById('map-modal-subtitle').textContent = item.branch?.ja || item.branch?.en || '';
-      document.getElementById('map-iframe').src = `https://maps.google.com/maps?q=${encodeURIComponent(query)}&t=&z=15&ie=UTF8&iwloc=&output=embed`;
-      document.getElementById('map-external-link').href = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
-      document.getElementById('map-modal').classList.remove('hidden');
-    }
-
-    function closeMapModal() {
-      document.getElementById('map-modal').classList.add('hidden');
-      document.getElementById('map-iframe').src = '';
     }
 
     // Share Modal Controls

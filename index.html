@@ -1049,7 +1049,7 @@
 
               ${item.description ? `<p class="text-xs text-stone-600 leading-relaxed line-clamp-2">${escapeHtml(item.description)}</p>` : ''}
               ${item.recommend ? `<div class="text-[11px] text-emerald-800 bg-emerald-50/70 border border-emerald-100 rounded-lg px-2.5 py-1.5"><span class="font-semibold">推薦：</span>${escapeHtml(item.recommend)}</div>` : ''}
-              ${item.note ? `<div class="text-[11px] text-amber-900 bg-amber-50/70 border border-amber-100 rounded-lg px-2.5 py-1.5 whitespace-pre-line"><span class="font-semibold">筆記：</span>${escapeHtml(item.note)}</div>` : ''}
+              ${item.note ? `<div class="text-[11px] text-amber-900 bg-amber-50/70 border border-amber-100 rounded-lg px-2.5 py-1.5 flex items-start justify-between gap-2"><div class="whitespace-pre-line"><span class="font-semibold">筆記：</span>${escapeHtml(item.note)}</div><button type="button" onclick="clearItemNote('${item.id}')" class="text-amber-500 hover:text-red-600 font-bold leading-none shrink-0 cursor-pointer" title="清除此卡片的筆記文字">×</button></div>` : ''}
 
               ${(item.branch?.zh || item.branch?.ja || item.mapsQuery) ? `
                 <div class="mt-auto pt-2 border-t border-stone-100 flex items-center justify-between gap-2">
@@ -1376,11 +1376,60 @@
     }
 
     function deleteGroupNote(groupId) {
+      const targetGroup = groupNotes.find((g) => g.id === groupId);
+      if (targetGroup && Array.isArray(targetGroup.itemIds)) {
+        const tag = `[${targetGroup.title}]${targetGroup.content ? ' ' + targetGroup.content : ''}`;
+        targetGroup.itemIds.forEach((id) => {
+          const item = items.find((i) => i.id === id);
+          if (item && item.note) {
+            item.note = item.note
+              .split('\n')
+              .filter((line) => line.trim() !== tag.trim() && line.trim() !== `[${targetGroup.title}]`)
+              .join('\n')
+              .trim();
+            if (window.cloudSaveItem) window.cloudSaveItem(item);
+          }
+        });
+        saveItemsToStorage();
+      }
+
       groupNotes = groupNotes.filter((g) => g.id !== groupId);
       saveGroupNotesToStorage();
       if (window.cloudDeleteGroupNote) window.cloudDeleteGroupNote(groupId);
       renderNotesList();
-      showToast('已刪除該筆群組筆記', 'info');
+      renderCards();
+      showToast('已刪除該筆群組筆記並清除卡片標籤', 'info');
+    }
+
+    function removeItemFromGroupNote(groupId, itemId) {
+      const group = groupNotes.find((g) => g.id === groupId);
+      if (!group) return;
+      const item = items.find((i) => i.id === itemId);
+      if (item && item.note) {
+        const tag = `[${group.title}]${group.content ? ' ' + group.content : ''}`;
+        item.note = item.note
+          .split('\n')
+          .filter((line) => line.trim() !== tag.trim() && line.trim() !== `[${group.title}]`)
+          .join('\n')
+          .trim();
+        if (window.cloudSaveItem) window.cloudSaveItem(item);
+        saveItemsToStorage();
+      }
+      group.itemIds = group.itemIds.filter((id) => id !== itemId);
+      saveGroupNotesToStorage();
+      if (window.cloudSaveGroupNote) window.cloudSaveGroupNote(group);
+      renderNotesList();
+      renderCards();
+    }
+
+    function clearItemNote(id) {
+      const item = items.find((i) => i.id === id);
+      if (!item) return;
+      item.note = '';
+      if (window.cloudSaveItem) window.cloudSaveItem(item);
+      saveItemsToStorage();
+      renderCards();
+      showToast('已清除該卡片的筆記文字', 'info');
     }
 
     function removeItemFromGroupNote(groupId, itemId) {

@@ -1348,7 +1348,7 @@
         id: 'gnote-' + Date.now(),
         title,
         content,
-        itemIds,
+        itemIds: [...itemIds],
         createdAt: Date.now(),
       };
 
@@ -1356,22 +1356,13 @@
       saveGroupNotesToStorage();
       if (window.cloudSaveGroupNote) window.cloudSaveGroupNote(newGroup);
 
-      // 同時將筆記標題同步寫入各卡片的備註欄，方便搜尋與檢視
-      itemIds.forEach((id) => {
-        const item = items.find((i) => i.id === id);
-        if (item) {
-          const tag = `[${title}]${content ? ' ' + content : ''}`;
-          item.note = item.note ? `${item.note}\n${tag}` : tag;
-          if (window.cloudSaveItem) window.cloudSaveItem(item);
-        }
-      });
-      saveItemsToStorage();
-
       titleInput.value = '';
       contentInput.value = '';
-      clearSelection();
+      selectedIds.clear();
+      updateSelectionBar();
+      document.getElementById('notes-editor-section')?.classList.add('hidden');
       renderNotesList();
-      document.getElementById('notes-editor-section').classList.add('hidden');
+      renderCards();
       showToast(`已建立群組筆記「${title}」（共 ${itemIds.length} 個地點）`, 'success');
     }
 
@@ -1430,15 +1421,6 @@
       saveItemsToStorage();
       renderCards();
       showToast('已清除該卡片的筆記文字', 'info');
-    }
-
-    function removeItemFromGroupNote(groupId, itemId) {
-      const group = groupNotes.find((g) => g.id === groupId);
-      if (!group) return;
-      group.itemIds = group.itemIds.filter((id) => id !== itemId);
-      saveGroupNotesToStorage();
-      if (window.cloudSaveGroupNote) window.cloudSaveGroupNote(group);
-      renderNotesList();
     }
 
     // 群組筆記內地點排序移動（按鈕 / 拖移共用）
@@ -1593,50 +1575,59 @@
                   ondragend="handleGroupItemDragEnd(event)"
                   ondragover="handleGroupItemDragOver(event, '${g.id}')"
                   ondrop="handleGroupItemDrop(event, '${g.id}', '${it.id}')"
-                  class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-stone-50 border border-stone-200/80 text-xs transition select-none"
+                  class="flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg bg-stone-50 border border-stone-200/80 text-xs transition"
                 >
                   <div class="flex items-center gap-2 min-w-0">
                     <span
+                      class="touch-none cursor-grab active:cursor-grabbing text-stone-400 hover:text-stone-700 select-none px-0.5"
+                      title="拖移排序"
                       ontouchstart="handleGroupItemTouchStart(event, '${g.id}', '${it.id}')"
                       ontouchmove="handleGroupItemTouchMove(event)"
                       ontouchend="handleGroupItemTouchEnd()"
-                      ontouchcancel="handleGroupItemTouchEnd()"
-                      class="cursor-grab active:cursor-grabbing text-stone-400 hover:text-stone-700 px-1 py-1 touch-none text-sm leading-none shrink-0"
-                      title="按住拖移排序"
                     >⋮⋮</span>
-                    <div class="flex flex-col gap-0.5 shrink-0">
-                      <button type="button" onclick="moveGroupNoteItem('${g.id}', '${it.id}', -1)" ${idx === 0 ? 'disabled' : ''} class="px-1 py-0.2 rounded bg-stone-200/80 hover:bg-stone-300 disabled:opacity-30 text-[9px] font-bold text-stone-700 leading-tight cursor-pointer">▲</button>
-                      <button type="button" onclick="moveGroupNoteItem('${g.id}', '${it.id}', 1)" ${idx === linkedItems.length - 1 ? 'disabled' : ''} class="px-1 py-0.2 rounded bg-stone-200/80 hover:bg-stone-300 disabled:opacity-30 text-[9px] font-bold text-stone-700 leading-tight cursor-pointer">▼</button>
-                    </div>
-                    <div class="min-w-0">
-                      <span class="inline-flex items-center justify-center w-4 h-4 rounded-full bg-stone-800 text-white text-[10px] font-bold mr-1.5">${idx + 1}</span>
-                      <span class="font-bold text-stone-800">${escapeHtml(it.brand?.zh || '')}</span>
-                      <span class="text-stone-500">｜${escapeHtml(it.item?.zh || '')}</span>
-                      ${it.branch?.zh ? `<div class="text-[11px] text-stone-400 pl-6 truncate">${escapeHtml(it.branch.zh)}</div>` : ''}
+                    <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-emerald-600 text-white text-[10px] font-bold shrink-0">${idx + 1}</span>
+                    <div class="min-w-0 truncate">
+                      <span class="font-semibold text-stone-800">${escapeHtml(it.brand?.zh || '')}</span>
+                      <span class="text-stone-500"> ${escapeHtml(it.item?.zh || '未命名品項')}</span>
                     </div>
                   </div>
-                  <button type="button" onclick="removeItemFromGroupNote('${g.id}', '${it.id}')" class="text-[11px] text-stone-400 hover:text-red-600 shrink-0 cursor-pointer">移除</button>
+                  <div class="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      onclick="moveGroupNoteItem('${g.id}', '${it.id}', -1)"
+                      ${idx === 0 ? 'disabled' : ''}
+                      class="px-1.5 py-0.5 rounded bg-white border border-stone-200 text-stone-500 hover:text-stone-900 disabled:opacity-30 cursor-pointer"
+                      title="上移"
+                    >▲</button>
+                    <button
+                      type="button"
+                      onclick="moveGroupNoteItem('${g.id}', '${it.id}', 1)"
+                      ${idx === linkedItems.length - 1 ? 'disabled' : ''}
+                      class="px-1.5 py-0.5 rounded bg-white border border-stone-200 text-stone-500 hover:text-stone-900 disabled:opacity-30 cursor-pointer"
+                      title="下移"
+                    >▼</button>
+                    <button
+                      type="button"
+                      onclick="removeItemFromGroupNote('${g.id}', '${it.id}')"
+                      class="px-1.5 py-0.5 rounded bg-white border border-stone-200 text-stone-400 hover:text-red-600 hover:border-red-200 cursor-pointer"
+                      title="移出群組"
+                    >×</button>
+                  </div>
                 </div>
-              `).join('') || `<div class="text-[11px] text-stone-400 text-center py-2">此群組內已無項目</div>`}
+              `).join('')}
             </div>
           </div>
         `;
       }).join('');
     }
 
-    function openGroupMapModal(groupId) {
+    async function openGroupMapModal(groupId) {
       const group = groupNotes.find((g) => g.id === groupId);
       if (!group) return;
 
       const linkedItems = (group.itemIds || [])
         .map((id) => items.find((i) => i.id === id))
         .filter(Boolean);
-      const coordItems = linkedItems.filter(
-        (it) => it.lat != null && it.lng != null && !isNaN(Number(it.lat)) && !isNaN(Number(it.lng))
-      );
-
-      document.getElementById('map-modal-title').textContent = `${group.title}（共 ${linkedItems.length} 個地點）`;
-      document.getElementById('map-modal-subtitle').textContent = `已定位座標：${coordItems.length} / ${linkedItems.length} 筆`;
 
       const iframe = document.getElementById('map-iframe');
       const multiContainer = document.getElementById('multi-map-container');
@@ -1645,6 +1636,49 @@
       iframe.classList.add('hidden');
       iframe.src = '';
       multiContainer.classList.remove('hidden');
+
+      document.getElementById('map-modal-title').textContent = `${group.title}（共 ${linkedItems.length} 個地點）`;
+      document.getElementById('map-modal-subtitle').textContent = '正在定位所有地點座標...';
+      document.getElementById('map-modal').classList.remove('hidden');
+
+      // 自動幫沒有經緯度的卡片透過 Nominatim（免費免金鑰）補齊座標並存回
+      let updatedAny = false;
+      for (const it of linkedItems) {
+        const hasCoord = it.lat != null && it.lng != null && !isNaN(Number(it.lat)) && !isNaN(Number(it.lng));
+        if (hasCoord) continue;
+        const query = (it.mapsQuery || it.branch?.ja || it.branch?.zh || it.brand?.ja || it.brand?.zh || '').trim();
+        if (!query) continue;
+        try {
+          const res = await fetch(
+            `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(query)}`,
+            { headers: { 'Accept-Language': 'zh-TW,ja,en' } }
+          );
+          if (res.ok) {
+            const data = await res.json();
+            if (Array.isArray(data) && data.length > 0 && data[0].lat && data[0].lon) {
+              it.lat = parseFloat(data[0].lat);
+              it.lng = parseFloat(data[0].lon);
+              updatedAny = true;
+              if (window.cloudSaveItem) window.cloudSaveItem(it);
+            }
+          }
+        } catch (e) {
+          console.warn('Auto geocode failed for:', query, e);
+        }
+      }
+      if (updatedAny) {
+        saveItemsToStorage();
+        renderCards();
+        if (!document.getElementById('notes-modal')?.classList.contains('hidden')) {
+          renderNotesList();
+        }
+      }
+
+      const coordItems = linkedItems.filter(
+        (it) => it.lat != null && it.lng != null && !isNaN(Number(it.lat)) && !isNaN(Number(it.lng))
+      );
+
+      document.getElementById('map-modal-subtitle').textContent = `已定位座標：${coordItems.length} / ${linkedItems.length} 筆`;
 
       if (legend) {
         legend.classList.remove('hidden');
@@ -1669,8 +1703,6 @@
       } else {
         extLink.href = 'https://www.google.com/maps';
       }
-
-      document.getElementById('map-modal').classList.remove('hidden');
 
       setTimeout(() => {
         if (typeof L === 'undefined') {

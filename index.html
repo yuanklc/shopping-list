@@ -210,9 +210,6 @@
           <span class="w-2 h-2 rounded-full bg-amber-500"></span> 待解析素材 (<span id="pending-count">0</span>)
         </span>
         <span class="inline-flex items-center gap-1.5">
-          <span class="w-2 h-2 rounded-full bg-indigo-500"></span> 範例資料 (<span id="demo-count">0</span>)
-        </span>
-        <span class="inline-flex items-center gap-1.5">
           <span class="w-2 h-2 rounded-full bg-emerald-500"></span> 已建立 (<span id="custom-count">0</span>)
         </span>
       </div>
@@ -777,73 +774,7 @@
     let userGpsCoords = null;
 
     // Default initial items: 3 user Threads links (Pending) + 3 complete Demo cards
-    const DEFAULT_ITEMS = [
-      {
-        id: 'pending-1',
-        status: 'pending',
-        category: '待解析素材',
-        sourceUrl: 'https://www.threads.com/@teresa__2730/post/DhLNrh9H1Rt',
-        imageUrl: 'https://placehold.co/600x400/f5f5f4/78716c?text=Pending+Threads+%231%0A%40teresa__2730',
-        brand: { zh: '待解析品牌 #1', ja: '未解析ブランド #1', en: 'Pending Brand #1 (@teresa__2730)' },
-        item: { zh: '待解析品項（來自 @teresa__2730）', ja: '未解析アイテム', en: 'Pending Item from Threads' },
-        description: '此卡片為您提供的第 1 個 Threads 素材連結。點擊「一鍵重新搜尋解析」或補上貼文截圖 / 關鍵字，即可透過 Google 搜尋查證並填入中日英資料與地圖。',
-        recommend: '待補上推薦購買項目',
-        branch: { zh: '待補上分店資訊', ja: '店舗情報未設定', en: 'Branch TBD' },
-        distanceKm: null,
-        lat: null,
-        lng: null,
-        mapsQuery: '',
-      },
-      {
-        id: 'pending-2',
-        status: 'pending',
-        category: '待解析素材',
-        sourceUrl: 'https://www.threads.com/@jiafuture_/post/DhKxi-akm1g',
-        imageUrl: 'https://placehold.co/600x400/f5f5f4/78716c?text=Pending+Threads+%232%0A%40jiafuture_',
-        brand: { zh: '待解析品牌 #2', ja: '未解析ブランド #2', en: 'Pending Brand #2 (@jiafuture_)' },
-        item: { zh: '待解析品項（來自 @jiafuture_）', ja: '未解析アイテム', en: 'Pending Item from Threads' },
-        description: '此卡片為您提供的第 2 個 Threads 素材連結。點擊「一鍵重新搜尋解析」或補上貼文截圖 / 關鍵字，即可透過 Google 搜尋查證並填入中日英資料與地圖。',
-        recommend: '待補上推薦購買項目',
-        branch: { zh: '待補上分店資訊', ja: '店舗情報未設定', en: 'Branch TBD' },
-        distanceKm: null,
-        lat: null,
-        lng: null,
-        mapsQuery: '',
-      },
-      {
-        id: 'pending-3',
-        status: 'pending',
-        category: '待解析素材',
-        sourceUrl: 'https://www.threads.com/@vivien.127/post/DhKXDGTE23_',
-        imageUrl: 'https://placehold.co/600x400/f5f5f4/78716c?text=Pending+Threads+%233%0A%40vivien.127',
-        brand: { zh: '待解析品牌 #3', ja: '未解析ブランド #3', en: 'Pending Brand #3 (@vivien.127)' },
-        item: { zh: '待解析品項（來自 @vivien.127）', ja: '未解析アイテム', en: 'Pending Item from Threads' },
-        description: '此卡片為您提供的第 3 個 Threads 素材連結。點擊「一鍵重新搜尋解析」或補上貼文截圖 / 關鍵字，即可透過 Google 搜尋查證並填入中日英資料與地圖。',
-        recommend: '待補上推薦購買項目',
-        branch: { zh: '待補上分店資訊', ja: '店舗情報未設定', en: 'Branch TBD' },
-        distanceKm: null,
-        lat: null,
-        lng: null,
-        mapsQuery: '',
-      },
-      {
-        id: 'demo-1',
-        status: 'demo',
-        category: '伴手禮',
-        sourceUrl: '',
-        imageUrl: 'https://placehold.co/600x400/fef3c7/92400e?text=Press+Butter+Sand%0A%E7%84%A6%E7%B3%96%E5%A5%B6%E6%B2%B9%E5%A4%BE%E5%BF%83%E9%A4%85',
-        brand: { zh: 'PRESS BUTTER SAND', ja: 'プレスバターサンド', en: 'PRESS BUTTER SAND' },
-        item: { zh: '焦糖奶油夾心餅乾', ja: 'バターサンド', en: 'Butter Sand Cookie' },
-        description: '雙層烤製酥脆餅乾包裹濃郁生奶油與微苦焦糖內餡，包裝極簡高雅，是非常受歡迎的東京車站必買伴手禮。',
-        recommend: '原味 5 入 / 9 入盒裝、期間限定的宇治抹茶或草莓口味',
-        branch: { zh: '新宿站 LUMINE EST 地下一樓店', ja: '新宿ルミネエスト店（東京都新宿区新宿3-38-1）', en: 'Shinjuku LUMINE EST B1F Store' },
-        distanceKm: 0.4,
-        lat: 35.6901,
-        lng: 139.7013,
-        mapsQuery: 'PRESS BUTTER SAND LUMINE EST Shinjuku',
-      },
-      
-    ];
+    const DEFAULT_ITEMS = [];
 
     // App State
     let items = [];
@@ -1288,9 +1219,7 @@
 
       let badgeHtml = '';
       if (isPending) {
-        badgeHtml = `<span class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800 border border-amber-200/80 shadow-sm">待解析素材</span>`;
-      } else if (isDemo) {
-        badgeHtml = `<span class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-indigo-100 text-indigo-800 border border-indigo-200/80 shadow-sm">範例資料</span>`;
+        badgeHtml = `<span class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800 border border-amber-200/80 shadow-sm">待解析素材</span>`
       } else {
         badgeHtml = `<span class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200/80 shadow-sm">已建立</span>`;
       }
@@ -1610,6 +1539,50 @@
       if (wrap) wrap.classList.add('hidden');
     }
 
+    // Helper: Fetch remote image URL and compress it into a lightweight JPEG base64 thumbnail
+    async function fetchAndCompressImageUrl(url, maxDim = 800, quality = 0.72) {
+      return new Promise((resolve) => {
+        if (!url || !/^https?:\/\//i.test(url)) {
+          resolve(null);
+          return;
+        }
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        const timer = setTimeout(() => resolve(null), 8000);
+        img.onload = () => {
+          clearTimeout(timer);
+          try {
+            let w = img.width;
+            let h = img.height;
+            if (w > maxDim || h > maxDim) {
+              if (w > h) {
+                h = Math.round((h * maxDim) / w);
+                w = maxDim;
+              } else {
+                w = Math.round((w * maxDim) / h);
+                h = maxDim;
+              }
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, w, h);
+            const dataUrl = canvas.toDataURL('image/jpeg', quality);
+            resolve(dataUrl);
+          } catch (e) {
+            // Tainted canvas due to CORS restriction
+            resolve(null);
+          }
+        };
+        img.onerror = () => {
+          clearTimeout(timer);
+          resolve(null);
+        };
+        img.src = url;
+      });
+    }
+    
     // Gemini API Auto-Parse with Google Search Grounding & Vision
     async function runAiAutoParse() {
       const urlVal = document.getElementById('input-source-url').value.trim();
@@ -1738,8 +1711,30 @@
         document.getElementById('form-lat').value = parsed.lat ?? '';
         document.getElementById('form-lng').value = parsed.lng ?? '';
 
-        statusEl.textContent = '已完成連網搜尋與解析！請確認下方表單欄位後點擊「儲存到圖鑑」。';
-        showToast('AI 連網搜尋解析完成！', 'success');
+        // Auto-fetch & compress remote product photo as card thumbnail if user didn't upload one
+        if (parsed.imageUrl && !currentUploadedBase64) {
+          statusEl.textContent = '已完成文字解析，正在自動抓取並壓縮商品縮圖...';
+          const compressedDataUrl = await fetchAndCompressImageUrl(parsed.imageUrl, 800, 0.72);
+          if (compressedDataUrl) {
+            const parts = compressedDataUrl.split(',');
+            currentUploadedMime = 'image/jpeg';
+            currentUploadedBase64 = parts[1] || '';
+            const previewImg = document.getElementById('upload-preview-img');
+            const placeholder = document.getElementById('upload-placeholder');
+            const wrap = document.getElementById('upload-preview-wrap');
+            if (previewImg) previewImg.src = compressedDataUrl;
+            if (placeholder) placeholder.classList.add('hidden');
+            if (wrap) wrap.classList.remove('hidden');
+            statusEl.textContent = '已完成連網搜尋與縮圖自動壓縮！請確認下方表單欄位後點擊「儲存到圖鑑」。';
+            showToast('AI 解析完成，已自動抓取並壓縮商品縮圖！', 'success');
+          } else {
+            statusEl.textContent = '已完成連網搜尋（受原網站防盜連限制，無法自動壓縮，已保留原圖網址）。';
+            showToast('AI 連網搜尋解析完成！', 'success');
+          }
+        } else {
+          statusEl.textContent = '已完成連網搜尋與解析！請確認下方表單欄位後點擊「儲存到圖鑑」。';
+          showToast('AI 連網搜尋解析完成！', 'success');
+        }
       } catch (err) {
         resetStepIndicators();
         statusEl.textContent = '連網解析失敗（可能受限於網路或純網址無法讀取），建議補充截圖/文字或直接手動填寫表單。';

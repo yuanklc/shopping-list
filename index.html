@@ -543,6 +543,9 @@
             <input id="share-link-input" type="text" readonly class="flex-1 px-3 py-2 rounded-xl bg-stone-100 border border-stone-200 text-xs text-stone-600 font-mono" />
             <button type="button" onclick="copyShareLink()" class="px-3.5 py-2 rounded-xl bg-stone-900 hover:bg-stone-800 text-white text-xs font-semibold transition cursor-pointer shrink-0">複製連結</button>
           </div>
+          <button type="button" onclick="importPrivateItemsToRoom()" class="w-full py-2 px-3 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-900 text-xs font-semibold transition cursor-pointer">
+            將我個人模式的資料匯入此房間
+          </button>
         </div>
       </div>
     </div>
@@ -597,6 +600,21 @@
       }
     };
 
+    window.cloudCopyPrivateToCurrentRoom = async () => {
+      if (!db || !currentUserId || !currentRoomId) return 0;
+      const privateItems = Array.isArray(window.lastPrivateItems) ? window.lastPrivateItems : [];
+      let count = 0;
+      for (const item of privateItems) {
+        try {
+          await setDoc(doc(db, 'artifacts', appId, 'public', 'data', `rooms_${currentRoomId}`, item.id), item);
+          count++;
+        } catch (e) {
+          console.error('Copy to room failed:', e);
+        }
+      }
+      return count;
+    };
+
     function subscribeActiveCollection() {
       if (activeUnsubscribe) {
         activeUnsubscribe();
@@ -640,6 +658,9 @@
         (snapshot) => {
           const cloudItems = [];
           snapshot.forEach((d) => cloudItems.push(d.data()));
+          if (!currentRoomId) {
+            window.lastPrivateItems = cloudItems;
+          }
           window.applyCloudItems(cloudItems);
         },
         (err) => {
@@ -1801,6 +1822,15 @@
       document.getElementById('room-code-input').value = '';
       if (window.switchCloudRoom) window.switchCloudRoom(null);
       showToast('已切回個人模式', 'info');
+    }
+    async function importPrivateItemsToRoom() {
+      if (!window.cloudCopyPrivateToCurrentRoom) return;
+      const count = await window.cloudCopyPrivateToCurrentRoom();
+      if (count > 0) {
+        showToast(`已成功將 ${count} 筆個人資料匯入此房間！`, 'success');
+      } else {
+        showToast('個人模式目前沒有可匯入的資料', 'info');
+      }
     }
     function copyShareLink() {
       const input = document.getElementById('share-link-input');

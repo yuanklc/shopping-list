@@ -1584,13 +1584,27 @@
       try {
         setStepActive(2);
         statusEl.textContent = '步驟 2/3：正在呼叫 Google Search Grounding 連網搜尋查證...';
-        const response = await fetch(WORKER_API_URL, {
+        let usedFallback = false;
+        let response = await fetch(WORKER_API_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ contents: [{ role: 'user', parts }], tools: [{ google_search: {} }] }),
         });
 
-        const rawResponseText = await response.text();
+        let rawResponseText = await response.text();
+
+        // 若遇到 HTTP 429（連網搜尋額度不足），自動降級為純圖片／文字辨識
+        if (response.status === 429) {
+          usedFallback = true;
+          statusEl.textContent = '步驟 2/3：連網搜尋額度已達上限 (429)，自動改用純圖片／文字辨識...';
+          response = await fetch(WORKER_API_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ contents: [{ role: 'user', parts }] }),
+          });
+          rawResponseText = await response.text();
+        }
+
         if (!response.ok) {
           throw new Error(`HTTP ${response.status}: ${rawResponseText.slice(0, 180)}`);
         }
@@ -1644,15 +1658,21 @@
             document.getElementById('upload-preview-img').src = compressedDataUrl;
             document.getElementById('upload-placeholder').classList.add('hidden');
             document.getElementById('upload-preview-wrap').classList.remove('hidden');
-            statusEl.textContent = '已完成連網搜尋與縮圖自動壓縮！請確認下方欄位後點擊「儲存到圖鑑」。';
-            showToast('AI 解析完成，已自動壓縮商品縮圖！', 'success');
+            statusEl.textContent = usedFallback
+              ? '已自動改用純圖片／文字辨識並完成縮圖壓縮！請確認欄位（特別是價格與分店）後儲存。'
+              : '已完成連網搜尋與縮圖自動壓縮！請確認下方欄位後點擊「儲存到圖鑑」。';
+            showToast(usedFallback ? '已自動降級辨識並壓縮縮圖！' : 'AI 解析完成，已自動壓縮商品縮圖！', 'success');
           } else {
-            statusEl.textContent = '已完成連網搜尋（受防盜連限制，已保留原圖網址）。';
-            showToast('AI 連網搜尋解析完成！', 'success');
+            statusEl.textContent = usedFallback
+              ? '已自動改用純圖片／文字辨識完成！請確認欄位（特別是價格與分店）後儲存。'
+              : '已完成連網搜尋（受防盜連限制，已保留原圖網址）。';
+            showToast(usedFallback ? '已自動改用純圖片／文字辨識完成！' : 'AI 連網搜尋解析完成！', 'success');
           }
         } else {
-          statusEl.textContent = '已完成連網搜尋與解析！請確認下方欄位後點擊「儲存到圖鑑」。';
-          showToast('AI 連網搜尋解析完成！', 'success');
+          statusEl.textContent = usedFallback
+            ? '已自動改用純圖片／文字辨識完成！請確認欄位（特別是價格與分店）後儲存。'
+            : '已完成連網搜尋與解析！請確認下方欄位後點擊「儲存到圖鑑」。';
+          showToast(usedFallback ? '已自動改用純圖片／文字辨識完成！' : 'AI 連網搜尋解析完成！', 'success');
         }
       } catch (err) {
         console.error('AI Auto-Parse Error:', err);

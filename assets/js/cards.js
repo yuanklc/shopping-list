@@ -149,7 +149,7 @@ function renderCards() {
       : `<span class="px-2 py-0.5 rounded-full bg-stone-100 text-stone-600 text-[10px] font-semibold">${escapeHtml(item.category || '其他')}</span>`;
 
     return `
-      <article class="catalog-card rounded-2xl bg-white border ${isSelected ? 'border-amber-400 ring-2 ring-amber-200' : 'border-stone-200/80'} overflow-hidden flex flex-col ${item.purchased ? 'opacity-70' : ''}">
+      <article onclick="handleCardClick(event, '${escapeJsString(item.id)}')" title="點按查看詳情" class="catalog-card cursor-pointer rounded-2xl bg-white border ${isSelected ? 'border-amber-400 ring-2 ring-amber-200' : 'border-stone-200/80'} overflow-hidden flex flex-col ${item.purchased ? 'opacity-70' : ''}">
         <div class="relative aspect-[16/10] bg-stone-100 overflow-hidden">
           <img
             src="${escapeHtml(imgSrc)}"
@@ -181,7 +181,7 @@ function renderCards() {
             <div class="flex items-start justify-between gap-2">
               <div class="min-w-0">
                 <div class="text-[11px] font-semibold text-stone-500 truncate">
-                  ${escapeHtml(item.brand?.zh || '')}${item.brand?.ja ? ` · ${escapeHtml(item.brand.ja)}` : ''}
+                  ${escapeHtml(item.brand?.zh || '')}
                 </div>
                 <h3 class="text-sm font-bold text-stone-900 leading-snug ${item.purchased ? 'line-through text-stone-500' : ''}">
                   ${escapeHtml(item.item?.zh || '未命名品項')}
@@ -194,16 +194,7 @@ function renderCards() {
                 </div>
               ` : ''}
             </div>
-            ${(item.item?.ja || item.item?.en) ? `
-              <div class="text-[11px] text-stone-400 mt-0.5 truncate">
-                ${[item.item?.ja, item.item?.en].filter(Boolean).map(escapeHtml).join(' / ')}
-              </div>
-            ` : ''}
           </div>
-
-          ${item.description ? `<p class="text-xs text-stone-600 leading-relaxed line-clamp-2">${escapeHtml(item.description)}</p>` : ''}
-          ${item.recommend ? `<div class="text-[11px] text-emerald-800 bg-emerald-50/70 border border-emerald-100 rounded-lg px-2.5 py-1.5"><span class="font-semibold">推薦：</span>${escapeHtml(item.recommend)}</div>` : ''}
-          ${item.note ? `<div class="text-[11px] text-amber-900 bg-amber-50/70 border border-amber-100 rounded-lg px-2.5 py-1.5 flex items-start justify-between gap-2"><div class="whitespace-pre-line"><span class="font-semibold">筆記：</span>${escapeHtml(item.note)}</div><button type="button" onclick="clearItemNote('${escapeJsString(item.id)}')" class="text-amber-500 hover:text-red-600 font-bold leading-none shrink-0 cursor-pointer" title="清除此卡片的筆記文字">×</button></div>` : ''}
 
           ${(item.branch?.zh || item.branch?.ja || item.mapsQuery) ? `
             <div class="mt-auto pt-2 border-t border-stone-100 flex items-center justify-between gap-2">
@@ -249,6 +240,81 @@ function renderCards() {
       </article>
     `;
   }).join('');
+}
+
+// ---- Card summary -> read-only detail modal ----
+// Edit entry stays only on the card's 編輯 button; detail has no edit button.
+function handleCardClick(event, id) {
+  if (event.target.closest('button, input, label, a, select, textarea')) return;
+  openItemDetail(id);
+}
+
+function detailRow(label, valueHtml) {
+  if (!valueHtml) return '';
+  return `<div class="flex gap-3 text-xs leading-relaxed">
+    <div class="w-16 shrink-0 font-semibold text-stone-500">${label}</div>
+    <div class="min-w-0 text-stone-800 whitespace-pre-line">${valueHtml}</div>
+  </div>`;
+}
+
+function renderItemDetail(item) {
+  const container = document.getElementById('item-detail-content');
+  if (!container || !item) return;
+  const d = getAdjustedDistance(item);
+  const priceJpy = item.priceJpy != null && !isNaN(Number(item.priceJpy)) ? Number(item.priceJpy) : null;
+  const priceTwd = priceJpy != null ? Math.round(priceJpy * jpyToTwdRate) : null;
+  const fallbackImg = `https://placehold.co/600x400/e7e5e4/44403c?text=${encodeURIComponent(item.brand?.zh || 'Item').replace(/'/g, '%27')}`;
+  const imgSrc = safeImageUrl(item.imageUrl) || fallbackImg;
+  const joinNames = (obj) => [obj?.zh, obj?.ja, obj?.en].filter(Boolean).map(escapeHtml).join(' / ');
+  const sourceUrl = safeHttpUrl(item.sourceUrl);
+  const hasMap = Boolean(item.branch?.zh || item.branch?.ja || item.branch?.en || item.mapsQuery);
+
+  container.innerHTML = `
+    <div class="relative aspect-[16/10] bg-stone-100 overflow-hidden rounded-xl">
+      <img src="${escapeHtml(imgSrc)}" alt="${escapeHtml(item.item?.zh || item.brand?.zh || '商品圖片')}"
+        onerror="this.onerror=null;this.src='${fallbackImg}';" class="w-full h-full object-cover" />
+    </div>
+    <div>
+      <div class="text-xs font-semibold text-stone-500">${joinNames(item.brand)}</div>
+      <h3 class="text-base font-bold text-stone-900 leading-snug ${item.purchased ? 'line-through text-stone-500' : ''}">${escapeHtml(item.item?.zh || '未命名品項')}</h3>
+      ${(item.item?.ja || item.item?.en) ? `<div class="text-xs text-stone-400 mt-0.5">${[item.item?.ja, item.item?.en].filter(Boolean).map(escapeHtml).join(' / ')}</div>` : ''}
+    </div>
+    <div class="space-y-2">
+      ${detailRow('分類', escapeHtml(item.status === 'pending' ? '待解析' : (item.category || '其他')))}
+      ${detailRow('價格', priceJpy !== null ? `¥${priceJpy.toLocaleString()}（約 NT$${priceTwd.toLocaleString()}）` : '')}
+      ${detailRow('狀態', item.purchased ? '已購買' : '未購買')}
+      ${detailRow('說明', escapeHtml(item.description || ''))}
+      ${detailRow('推薦', escapeHtml(item.recommend || ''))}
+      ${detailRow('筆記', escapeHtml(item.note || ''))}
+      ${detailRow('分店', joinNames(item.branch))}
+      ${detailRow('距離', d !== null ? `${d} km` : '')}
+      ${detailRow('來源', sourceUrl ? `<a href="${escapeHtml(sourceUrl)}" target="_blank" rel="noopener noreferrer" class="text-indigo-600 underline break-all">來源連結</a>` : '')}
+    </div>
+    <div class="flex items-center gap-2 pt-1">
+      <button type="button" onclick="togglePurchasedFromDetail('${escapeJsString(item.id)}')"
+        class="px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer ${item.purchased ? 'bg-stone-200 text-stone-700' : 'bg-emerald-600 hover:bg-emerald-700 text-white'}">
+        ${item.purchased ? '取消已買' : '標記已買'}
+      </button>
+      ${hasMap ? `<button type="button" onclick="openMapModal('${escapeJsString(item.id)}')"
+        class="px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-semibold transition cursor-pointer">地圖</button>` : ''}
+    </div>`;
+}
+
+function openItemDetail(id) {
+  const item = items.find((i) => i.id === id);
+  if (!item) return;
+  renderItemDetail(item);
+  document.getElementById('item-detail-modal')?.classList.remove('hidden');
+}
+
+function closeItemDetail() {
+  document.getElementById('item-detail-modal')?.classList.add('hidden');
+}
+
+function togglePurchasedFromDetail(id) {
+  togglePurchased(id); // persists + re-renders cards
+  const item = items.find((i) => i.id === id);
+  if (item) renderItemDetail(item);
 }
 
 function renderCategoryPills() {

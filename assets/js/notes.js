@@ -200,6 +200,30 @@ function saveGroupNote() {
   showToast(`已建立群組筆記「${title}」（共 ${itemIds.length} 個地點）`, 'success');
 }
 
+// Add currently selected cards to an existing group note (dedupe).
+function addSelectedToGroupNote(groupId) {
+  const group = groupNotes.find((g) => g.id === groupId);
+  if (!group) return;
+  if (!Array.isArray(group.itemIds)) group.itemIds = [];
+  const existing = new Set(group.itemIds);
+  const toAdd = Array.from(selectedIds).filter((id) => !existing.has(id));
+  if (toAdd.length === 0) {
+    showToast('勾選的卡片已都在此筆記中', 'info');
+    return; // keep selection so another note can be chosen
+  }
+  group.itemIds.push(...toAdd);
+  saveGroupNotesToStorage();
+  if (window.cloudSaveGroupNote) window.cloudSaveGroupNote(group);
+  selectedIds.clear();
+  updateSelectionBar();
+  if (!editingGroupNoteId) {
+    document.getElementById('notes-editor-section')?.classList.add('hidden');
+  }
+  renderNotesList();
+  renderCards();
+  showToast(`已加入 ${toAdd.length} 張卡片到「${group.title}」`, 'success');
+}
+
 function deleteGroupNote(groupId) {
   if (editingGroupNoteId === groupId) cancelEditGroupNote();
   const targetGroup = groupNotes.find((g) => g.id === groupId);
@@ -362,6 +386,13 @@ function renderNotesList() {
   const container = document.getElementById('notes-list-container');
   if (!container) return;
 
+  const addHint = document.getElementById('notes-add-hint');
+  if (addHint) {
+    addHint.textContent = selectedIds.size > 0
+      ? `已勾選 ${selectedIds.size} 張卡片：可加入下方任一既有筆記，或在上方建立新筆記。`
+      : '勾選卡片後可加入既有筆記，或建立新筆記。';
+  }
+
   if (!groupNotes || groupNotes.length === 0) {
     container.innerHTML = `<div class="py-10 text-center text-xs text-stone-400">尚未建立任何群組筆記。<br/>勾選多張圖鑑卡片後點擊「加入個人筆記」，即可建立並在同一張地圖上預覽所有地點！</div>`;
     return;
@@ -404,6 +435,14 @@ function renderNotesList() {
             <div class="text-[11px] text-stone-500 mt-0.5">已買 ${boughtCount}/${linkedItems.length}${subtotalJpy > 0 ? `・小計 ¥${subtotalJpy.toLocaleString()}` : ''}</div>
           </div>
           <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+            ${selectedIds.size > 0 ? `
+            <button
+              type="button"
+              onclick="addSelectedToGroupNote('${escapeJsString(g.id)}')"
+              class="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-semibold transition cursor-pointer"
+            >
+              加入勾選的 ${selectedIds.size} 張
+            </button>` : ''}
             <button
               type="button"
               onclick="togglePinGroupNote('${escapeJsString(g.id)}')"

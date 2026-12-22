@@ -41,7 +41,7 @@
       },
     };
   </script>
-  <link rel="stylesheet" href="assets/css/main.css?v=20261223c" />
+  <link rel="stylesheet" href="assets/css/main.css?v=20261223d" />
 </head>
 <body class="min-h-screen flex flex-col">
 
@@ -310,12 +310,28 @@
             <button id="notes-save-btn" onclick="saveGroupNote()" class="px-4 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold transition cursor-pointer">建立群組筆記</button>
           </div>
         </div>
+        <p id="notes-add-hint" class="text-[11px] text-stone-500">勾選卡片後可加入既有筆記，或建立新筆記。</p>
         <div>
           <label for="notes-search-input" class="sr-only">搜尋筆記</label>
           <input id="notes-search-input" type="search" placeholder="搜尋筆記標題、內容或品項名稱..." oninput="renderNotesList()" class="w-full px-3 py-2 rounded-xl bg-stone-50 border border-stone-200 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400/40" />
         </div>
         <div id="notes-list-container" class="space-y-3"></div>
       </div>
+    </div>
+  </div>
+
+  <!-- Read-only Item Detail Modal (edit entry stays on the card) -->
+  <div id="item-detail-modal" role="dialog" aria-modal="true" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-900/50 backdrop-blur-sm">
+    <div class="bg-white rounded-2xl shadow-2xl border border-stone-200 w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-stone-100 flex items-center justify-between bg-stone-50/80">
+        <h2 class="text-sm font-bold text-stone-900">項目詳情</h2>
+        <button type="button" onclick="closeItemDetail()" aria-label="關閉詳情" class="p-1.5 rounded-lg text-stone-400 hover:text-stone-700 hover:bg-stone-200/70 transition cursor-pointer">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <div id="item-detail-content" class="p-5 overflow-y-auto flex-1 space-y-4"></div>
     </div>
   </div>
 
@@ -563,15 +579,15 @@
     </div>
   </div>
 
-  <script src="assets/js/firebase-config.js?v=20261223c"></script>
-  <script src="assets/js/utils.js?v=20261223c"></script>
-  <script src="assets/js/state.js?v=20261223c"></script>
-  <script src="assets/js/cards.js?v=20261223c"></script>
-  <script src="assets/js/notes.js?v=20261223c"></script>
-  <script src="assets/js/map.js?v=20261223c"></script>
-  <script src="assets/js/editor.js?v=20261223c"></script>
-  <script src="assets/js/share.js?v=20261223c"></script>
-  <script src="assets/js/app.js?v=20261223c"></script>
-  <script type="module" src="assets/js/firebase-sync.js?v=20261223c"></script>
+  <script src="assets/js/firebase-config.js?v=20261223d"></script>
+  <script src="assets/js/utils.js?v=20261223d"></script>
+  <script src="assets/js/state.js?v=20261223d"></script>
+  <script src="assets/js/cards.js?v=20261223d"></script>
+  <script src="assets/js/notes.js?v=20261223d"></script>
+  <script src="assets/js/map.js?v=20261223d"></script>
+  <script src="assets/js/editor.js?v=20261223d"></script>
+  <script src="assets/js/share.js?v=20261223d"></script>
+  <script src="assets/js/app.js?v=20261223d"></script>
+  <script type="module" src="assets/js/firebase-sync.js?v=20261223d"></script>
 </body>
 </html>

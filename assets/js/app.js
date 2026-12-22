@@ -8,7 +8,7 @@ function init() {
 
 document.addEventListener('keydown', (event) => {
   if (event.key !== 'Escape') return;
-  ['item-modal', 'notes-modal', 'map-modal', 'share-modal', 'clear-confirm-modal'].forEach((id) => {
+  ['item-modal', 'item-detail-modal', 'notes-modal', 'map-modal', 'share-modal', 'clear-confirm-modal'].forEach((id) => {
     document.getElementById(id)?.classList.add('hidden');
   });
 });

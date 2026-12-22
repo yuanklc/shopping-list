@@ -25,16 +25,35 @@ function safeHttpUrl(url) {
   return /^https?:\/\//i.test(u) ? u : '';
 }
 
-function showToast(message, type = 'info') {
+// action (optional): { label, onClick, durationMs } renders a button in the
+// toast (e.g. 復原 after delete) and keeps it up longer.
+function showToast(message, type = 'info', action = null) {
   const container = document.getElementById('toast-container');
   const el = document.createElement('div');
   const colorClass = type === 'success' ? 'bg-emerald-700 text-white' : type === 'error' ? 'bg-red-700 text-white' : 'bg-stone-900 text-white';
-  el.className = `px-4 py-2.5 rounded-xl text-xs font-medium shadow-lg pointer-events-auto transition-all duration-300 ${colorClass}`;
-  el.textContent = message;
-  container.appendChild(el);
-  setTimeout(() => {
+  el.className = `px-4 py-2.5 rounded-xl text-xs font-medium shadow-lg pointer-events-auto transition-all duration-300 flex items-center gap-3 ${colorClass}`;
+  const text = document.createElement('span');
+  text.textContent = message;
+  el.appendChild(text);
+  let dismissed = false;
+  const dismiss = () => {
+    if (dismissed) return;
+    dismissed = true;
     el.style.opacity = '0';
     el.style.transform = 'translateY(6px)';
     setTimeout(() => el.remove(), 300);
-  }, 2800);
+  };
+  if (action && action.label && typeof action.onClick === 'function') {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = action.label;
+    btn.className = 'px-2 py-0.5 rounded-lg bg-white/20 hover:bg-white/35 font-semibold shrink-0 cursor-pointer';
+    btn.addEventListener('click', () => {
+      dismiss();
+      action.onClick();
+    });
+    el.appendChild(btn);
+  }
+  container.appendChild(el);
+  setTimeout(dismiss, action?.durationMs || 2800);
 }

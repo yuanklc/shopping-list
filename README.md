@@ -33,7 +33,7 @@
 
 ## 圖片容量限制
 
-上傳圖片會在瀏覽器壓成最長邊 800px 的 JPEG，再以 base64 data URL 直接存進項目裡（本機 localStorage + Firestore 文件各一份）。三個上限疊在一起：
+上傳圖片會在瀏覽器壓成最長邊 800px，優先編碼為 WebP（同畫質較小；瀏覽器不支援 WebP canvas 編碼時自動退回 JPEG），再以 base64 data URL 直接存進項目裡（本機 localStorage + Firestore 文件各一份）。三個上限疊在一起：
 
 1. **base64 膨脹約 33%**：180KB 的 JPEG 存進去變約 240KB 字串。
 2. **localStorage 約 5MB/origin**（依瀏覽器而異）：整份清單 JSON 共用這個額度。存不進去時畫面會跳警告，不再默默失敗；可用「備份」匯出 JSON。

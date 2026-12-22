@@ -1,25 +1,18 @@
-// Firebase web config for GitHub Pages deployment.
-//
-// The original hosting environment injected __firebase_config / __app_id at
-// runtime; GitHub Pages does not, so without this file the app runs in
-// local-only mode. To re-enable cloud sync WITHOUT losing existing data,
-// paste the SAME Firebase project's web config below and keep
-// FIREBASE_APP_ID identical to the original app id: item/note documents live
-// under artifacts/{appId}/users/{uid}/... and
-// artifacts/{appId}/public/data/rooms_{roomCode}, and those paths are
-// unchanged in firebase-sync.js. A different project or app id means an
-// empty database, not a migration.
-//
+// Firebase web config (owner's own project: shopping-ai-proxy).
 // The web apiKey is a project identifier, not a secret; access control is
 // the Firestore security rules. Anonymous Auth must be enabled in the
 // Firebase console for sign-in to work.
-window.FIREBASE_CONFIG = null;
-// window.FIREBASE_CONFIG = {
-//   apiKey: '',
-//   authDomain: '',
-//   projectId: '',
-//   storageBucket: '',
-//   messagingSenderId: '',
-//   appId: '',
-// };
+//
+// FIREBASE_APP_ID is the Firestore path segment (artifacts/{appId}/...),
+// kept as the original fallback so existing documents stay reachable.
+// It is NOT the appId inside the config object below.
+window.FIREBASE_CONFIG = {
+  apiKey: 'AIzaSyDkvJ6oF-2jO6o9ggbWwZ1lYXW1VepB7GM',
+  authDomain: 'shopping-ai-proxy.firebaseapp.com',
+  projectId: 'shopping-ai-proxy',
+  storageBucket: 'shopping-ai-proxy.firebasestorage.app',
+  messagingSenderId: '719892348246',
+  appId: '1:719892348246:web:ed14216e7f5f38a6daaaf7',
+  measurementId: 'G-XRSXHDQ9M8',
+};
 window.FIREBASE_APP_ID = 'default-app-id';

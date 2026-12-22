@@ -22,9 +22,7 @@
 
 ## Firebase（資料保留）
 
-原本的執行環境會注入 `__firebase_config` / `__app_id`，GitHub Pages 不會，所以沒設定時是**本機模式**（資料只在該裝置的 localStorage，畫面會明講，不會假裝已同步）。
-
-要恢復雲端同步且不遺失既有資料：把**同一個** Firebase 專案的 web config 填進 `assets/js/firebase-config.js` 的 `window.FIREBASE_CONFIG`，`FIREBASE_APP_ID` 保持與原本一致。Firestore 路徑完全沒改：
+原本的執行環境會注入 `__firebase_config` / `__app_id`，GitHub Pages 不會，所以 config 改放在 `assets/js/firebase-config.js`（專案 `shopping-ai-proxy`，owner 自建）。沒設定時是**本機模式**（資料只在該裝置的 localStorage，畫面會明講，不會假裝已同步）。Firestore 路徑完全沒改：
 
 - 個人：`artifacts/{appId}/users/{uid}/items`、`.../groupNotes`
 - 房間：`artifacts/{appId}/public/data/rooms_{roomCode}`、`rooms_{roomCode}_notes`

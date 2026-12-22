@@ -6,13 +6,14 @@ function saveItem(event) {
   const latRaw = document.getElementById('form-lat').value.trim();
   const lngRaw = document.getElementById('form-lng').value.trim();
   const imageUrlInput = document.getElementById('form-image-url').value.trim();
+  const itemId = id || 'item-' + Date.now();
   const finalImageUrl = currentUploadedBase64
     ? `data:${currentUploadedMime || 'image/jpeg'};base64,${currentUploadedBase64}`
     : imageUrlInput;
   const existing = id ? items.find((i) => i.id === id) : null;
 
   const newItem = {
-    id: id || 'item-' + Date.now(),
+    id: itemId,
     status: document.getElementById('edit-item-status').value || 'custom',
     category: document.getElementById('form-category').value,
     favorite: existing ? Boolean(existing.favorite) : false,
@@ -64,13 +65,27 @@ function saveItem(event) {
 }
 
 function deleteItem(id) {
-  items = items.filter((i) => i.id !== id);
+  const idx = items.findIndex((i) => i.id === id);
+  if (idx === -1) return;
+  const removed = items[idx];
+  items.splice(idx, 1);
   selectedIds.delete(id);
   updateSelectionBar();
   if (window.cloudDeleteItem) window.cloudDeleteItem(id);
   saveItemsToStorage();
   renderCards();
-  showToast('已刪除該筆項目', 'info');
+  showToast('已刪除該筆項目', 'info', {
+    label: '復原',
+    durationMs: 6000,
+    onClick: () => {
+      if (items.some((i) => i.id === removed.id)) return;
+      items.splice(Math.min(idx, items.length), 0, removed);
+      if (window.cloudSaveItem) window.cloudSaveItem(removed);
+      saveItemsToStorage();
+      renderCards();
+      showToast('已復原該筆項目', 'success');
+    },
+  });
 }
 
 // Add / Edit Modal Controls
@@ -87,6 +102,7 @@ function openAddModal() {
   switchImportTab('url');
   document.getElementById('ai-status-text').textContent = '';
   document.getElementById('grounding-sources-box')?.classList.add('hidden');
+  renderAiUsage();
   document.getElementById('item-modal').classList.remove('hidden');
 }
 
@@ -133,6 +149,7 @@ function editItem(id) {
 
   document.getElementById('ai-status-text').textContent = '';
   document.getElementById('grounding-sources-box')?.classList.add('hidden');
+  renderAiUsage();
   document.getElementById('item-modal').classList.remove('hidden');
 }
 
@@ -204,28 +221,35 @@ async function handleImageUpload(event) {
       canvas.height = height;
       const ctx = canvas.getContext('2d');
       ctx.drawImage(img, 0, 0, width, height);
-          // Shrink quality, then dimensions, until the data URL fits the cap.
-          // base64 inflates bytes by ~33%, and the string is stored verbatim
-          // in localStorage and in the item's Firestore document.
-          let dataUrl = canvas.toDataURL('image/jpeg', 0.82);
-          for (const q of [0.72, 0.62, 0.52]) {
-            if (dataUrl.length <= MAX_IMAGE_DATA_URL_CHARS) break;
-            dataUrl = canvas.toDataURL('image/jpeg', q);
-          }
-          let scale = 0.8;
-          while (dataUrl.length > MAX_IMAGE_DATA_URL_CHARS && scale > 0.3) {
-            const small = document.createElement('canvas');
-            small.width = Math.max(1, Math.round(canvas.width * scale));
-            small.height = Math.max(1, Math.round(canvas.height * scale));
-            small.getContext('2d').drawImage(canvas, 0, 0, small.width, small.height);
-            dataUrl = small.toDataURL('image/jpeg', 0.7);
-            scale -= 0.15;
-          }
-          if (dataUrl.length > MAX_IMAGE_DATA_URL_CHARS) {
-            showToast('圖片壓縮後仍太大，請改用較小的截圖', 'error');
-            return;
-          }
-      currentUploadedMime = 'image/jpeg';
+      // Prefer WebP (smaller at same quality, still zero-cost inline data
+      // URL); browsers without WebP canvas encoding silently return PNG
+      // from toDataURL, so verify the mime and fall back to JPEG.
+      const encode = (c, q) => {
+        const webp = c.toDataURL('image/webp', q);
+        return webp.startsWith('data:image/webp') ? webp : c.toDataURL('image/jpeg', q);
+      };
+      // Shrink quality, then dimensions, until the data URL fits the cap.
+      // base64 inflates bytes by ~33%, and the string is stored verbatim
+      // in localStorage and in the item's Firestore document.
+      let dataUrl = encode(canvas, 0.82);
+      for (const q of [0.72, 0.62, 0.52]) {
+        if (dataUrl.length <= MAX_IMAGE_DATA_URL_CHARS) break;
+        dataUrl = encode(canvas, q);
+      }
+      let scale = 0.8;
+      while (dataUrl.length > MAX_IMAGE_DATA_URL_CHARS && scale > 0.3) {
+        const small = document.createElement('canvas');
+        small.width = Math.max(1, Math.round(canvas.width * scale));
+        small.height = Math.max(1, Math.round(canvas.height * scale));
+        small.getContext('2d').drawImage(canvas, 0, 0, small.width, small.height);
+        dataUrl = encode(small, 0.7);
+        scale -= 0.15;
+      }
+      if (dataUrl.length > MAX_IMAGE_DATA_URL_CHARS) {
+        showToast('圖片壓縮後仍太大，請改用較小的截圖', 'error');
+        return;
+      }
+      currentUploadedMime = dataUrl.startsWith('data:image/webp') ? 'image/webp' : 'image/jpeg';
       currentUploadedBase64 = dataUrl.split(',')[1] || '';
       const previewImg = document.getElementById('upload-preview-img');
       if (previewImg) previewImg.src = dataUrl;
@@ -239,6 +263,44 @@ async function handleImageUpload(event) {
 }
 
 // Clear Confirm Modal Controls
+
+// Free-tier AI quota is tiny (~5 image / ~20 text parses a day), so count
+// every Worker call locally and warn before burning past the estimate.
+const AI_USAGE_KEY = 'shopping_ai_usage_v1';
+const AI_IMAGE_DAILY_LIMIT = 5;
+const AI_TEXT_DAILY_LIMIT = 20;
+
+function todayKey() {
+  const d = new Date();
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+function loadAiUsage() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(AI_USAGE_KEY) || 'null');
+    if (parsed && parsed.date === todayKey()) {
+      return { date: parsed.date, image: Number(parsed.image) || 0, text: Number(parsed.text) || 0 };
+    }
+  } catch (e) {}
+  return { date: todayKey(), image: 0, text: 0 };
+}
+
+function countAiUsage(isImage) {
+  const usage = loadAiUsage();
+  if (isImage) usage.image += 1;
+  else usage.text += 1;
+  try { localStorage.setItem(AI_USAGE_KEY, JSON.stringify(usage)); } catch (e) {}
+  renderAiUsage();
+  return usage;
+}
+
+function renderAiUsage() {
+  const el = document.getElementById('ai-usage-text');
+  if (!el) return;
+  const usage = loadAiUsage();
+  el.textContent = `今日 AI 解析：圖片 ${usage.image}／約 ${AI_IMAGE_DAILY_LIMIT}、文字 ${usage.text}／約 ${AI_TEXT_DAILY_LIMIT}（免費額度估算）`;
+}
 
 function setStepActive(step) {
   [1, 2, 3].forEach((n) => {
@@ -261,6 +323,17 @@ async function runAiAutoParse() {
   if (!urlVal && !textVal && !currentUploadedBase64) {
     showToast('請先貼上網址、貼文內文或上傳圖片再進行解析', 'error');
     return;
+  }
+
+  const isImageParse = Boolean(currentUploadedBase64);
+  const usageBefore = loadAiUsage();
+  if ((isImageParse && usageBefore.image >= AI_IMAGE_DAILY_LIMIT) ||
+      (!isImageParse && usageBefore.text >= AI_TEXT_DAILY_LIMIT)) {
+    const kind = isImageParse ? '圖片' : '文字';
+    const limit = isImageParse ? AI_IMAGE_DAILY_LIMIT : AI_TEXT_DAILY_LIMIT;
+    if (!confirm(`今日${kind}解析已達約 ${limit} 次的免費額度估算，再解析可能會失敗或產生費用。要繼續嗎？`)) {
+      return;
+    }
   }
 
   btn.disabled = true;
@@ -300,6 +373,7 @@ async function runAiAutoParse() {
     setStepActive(2);
     statusEl.textContent = '步驟 2/3：正在呼叫 Google Search Grounding 連網搜尋查證...';
     let usedFallback = false;
+    countAiUsage(isImageParse);
     let response = await fetch(WORKER_API_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -313,6 +387,7 @@ async function runAiAutoParse() {
     if (response.status === 429) {
       usedFallback = true;
       statusEl.textContent = '步驟 2/3：連網搜尋額度已達上限 (429)，自動改用純圖片／文字辨識...';
+      countAiUsage(isImageParse);
       response = await fetch(WORKER_API_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -387,5 +462,6 @@ async function runAiAutoParse() {
     showToast(`解析失敗：${err.message || '未知錯誤'}`, 'error');
   } finally {
     btn.disabled = false;
+    renderAiUsage();
   }
 }

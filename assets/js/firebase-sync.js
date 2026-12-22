@@ -92,6 +92,19 @@ window.cloudDeleteGroupNote = async (noteId) => {
   return cloudWrite('雲端刪除筆記', () => deleteDoc(ref));
 };
 
+// Remember the last shared room on this device so reopening the page
+// rejoins it instead of silently dropping back to personal mode.
+const LAST_ROOM_KEY = 'shopping_last_room_v1';
+function rememberRoom(roomCode) {
+  try {
+    if (roomCode) localStorage.setItem(LAST_ROOM_KEY, roomCode);
+    else localStorage.removeItem(LAST_ROOM_KEY);
+  } catch (e) {}
+}
+function storedRoom() {
+  try { return localStorage.getItem(LAST_ROOM_KEY) || null; } catch (e) { return null; }
+}
+
 window.cloudCopyPrivateToCurrentRoom = async () => {
   if (!db || !currentUserId || !currentRoomId) return 0;
   const privateItems = Array.isArray(window.lastPrivateItems) ? window.lastPrivateItems : [];
@@ -206,6 +219,7 @@ function subscribeActiveCollection() {
 window.switchCloudRoom = (roomCode) => {
   if (!window.cloudState.configured) return false;
   const nextRoomId = roomCode ? String(roomCode).trim().toUpperCase() : null;
+  rememberRoom(nextRoomId);
   if (window.cloudState.status === 'connecting') {
     pendingRoomId = nextRoomId;
     return true;
@@ -263,12 +277,21 @@ async function initCloudSync() {
     if (userIdEl) userIdEl.textContent = currentUserId;
 
     const params = new URLSearchParams(window.location.search);
-    const roomParam = pendingRoomId !== undefined ? pendingRoomId : params.get('room');
+    const urlRoom = params.get('room');
+    // Priority: a switch queued while connecting, then ?room=, then the
+    // room remembered on this device.
+    const roomParam = pendingRoomId !== undefined ? pendingRoomId : (urlRoom || storedRoom());
     pendingRoomId = undefined;
     if (roomParam) {
       currentRoomId = String(roomParam).trim().toUpperCase();
+      rememberRoom(currentRoomId);
       const roomInput = document.getElementById('room-code-input');
       if (roomInput) roomInput.value = currentRoomId;
+      if (!urlRoom) {
+        const url = new URL(window.location.href);
+        url.searchParams.set('room', currentRoomId);
+        window.history.replaceState({}, '', url.toString());
+      }
       setCloudState({});
       if (window.reloadLocalState) reloadLocalState();
     }

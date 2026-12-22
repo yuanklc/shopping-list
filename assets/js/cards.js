@@ -1,3 +1,43 @@
+// Japan tax-free helper: group unpurchased priced items by store and show
+// how far each store is from the ¥5,000 threshold (estimated from list prices).
+function renderTaxFreeSummary() {
+  const container = document.getElementById('taxfree-summary');
+  if (!container) return;
+  const THRESHOLD = 5000;
+  const totals = new Map();
+  items.forEach((it) => {
+    if (it.purchased) return;
+    const price = Number(it.priceJpy) || 0;
+    if (price <= 0) return;
+    const store = it.branch?.zh || it.brand?.zh || '未指定店家';
+    totals.set(store, (totals.get(store) || 0) + price);
+  });
+  if (totals.size === 0) {
+    container.innerHTML = '';
+    container.classList.add('hidden');
+    return;
+  }
+  const wasOpen = container.querySelector('details')?.open;
+  const rows = [...totals.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .map(([store, total]) => {
+      const status = total >= THRESHOLD
+        ? '<span class="text-emerald-700 font-semibold">已達免稅門檻</span>'
+        : `<span class="text-amber-700 font-semibold">還差 ¥${(THRESHOLD - total).toLocaleString()}</span>`;
+      return `<li class="flex items-center justify-between gap-3 py-1">
+        <span class="truncate">${escapeHtml(store)}</span>
+        <span class="shrink-0">¥${total.toLocaleString()}・${status}</span>
+      </li>`;
+    })
+    .join('');
+  container.classList.remove('hidden');
+  container.innerHTML = `
+    <details ${wasOpen ? 'open' : ''} class="rounded-xl border border-amber-200/80 bg-amber-50/60 px-3.5 py-2 text-xs text-stone-700">
+      <summary class="cursor-pointer font-semibold text-amber-900">免稅門檻試算（單店滿 ¥5,000，以標價估算）</summary>
+      <ul class="mt-1 divide-y divide-amber-100">${rows}</ul>
+    </details>`;
+}
+
 function renderCards() {
   const grid = document.getElementById('cards-grid');
   const emptyState = document.getElementById('empty-state');
@@ -88,6 +128,7 @@ function renderCards() {
   if (budgetSummaryEl) {
     budgetSummaryEl.textContent = `預算小計：¥${totalJpy.toLocaleString()}（約 NT$${totalTwd.toLocaleString()}）`;
   }
+  renderTaxFreeSummary();
 
   if (filtered.length === 0) {
     grid.innerHTML = '';

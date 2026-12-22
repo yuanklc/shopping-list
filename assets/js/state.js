@@ -115,15 +115,42 @@ function reloadLocalState() {
   renderCards();
 }
 
+// First cloud connect on a device that already has a local private list:
+// an empty cloud snapshot must not wipe it. Upload the local copy once
+// (flagged), after which empty snapshots apply normally (real deletions).
+function cloudMigrated(kind) {
+  try { return localStorage.getItem(`shopping_cloud_migrated_${kind}_v1`) === '1'; } catch (e) { return false; }
+}
+function markCloudMigrated(kind) {
+  try { localStorage.setItem(`shopping_cloud_migrated_${kind}_v1`, '1'); } catch (e) {}
+}
+
 window.applyCloudItems = (cloudItems) => {
-  items = Array.isArray(cloudItems) ? cloudItems : [];
+  const next = Array.isArray(cloudItems) ? cloudItems : [];
+  const privateMode = !window.cloudState?.roomId;
+  if (privateMode && next.length === 0 && items.length > 0 && !cloudMigrated('items')) {
+    markCloudMigrated('items');
+    items.forEach((it) => window.cloudSaveItem && window.cloudSaveItem(it));
+    showToast(`已把本機 ${items.length} 筆項目上傳到雲端同步`, 'success');
+    renderCards();
+    return;
+  }
+  if (privateMode && next.length > 0) markCloudMigrated('items');
+  items = next;
   window.items = items;
   saveItemsToStorage();
   renderCards();
 };
 
 window.applyCloudGroupNotes = (cloudNotes) => {
-  groupNotes = Array.isArray(cloudNotes) ? cloudNotes : [];
+  const next = Array.isArray(cloudNotes) ? cloudNotes : [];
+  const privateMode = !window.cloudState?.roomId;
+  if (privateMode && next.length === 0 && groupNotes.length > 0 && !cloudMigrated('notes')) {
+    markCloudMigrated('notes');
+    groupNotes.forEach((g) => window.cloudSaveGroupNote && window.cloudSaveGroupNote(g));
+    return;
+  }
+  groupNotes = next;
   saveGroupNotesToStorage();
   if (!document.getElementById('notes-modal')?.classList.contains('hidden')) {
     renderNotesList();

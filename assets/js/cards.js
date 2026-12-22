@@ -287,13 +287,17 @@ function renderItemDetail(item) {
       ${detailRow('推薦', escapeHtml(item.recommend || ''))}
       ${detailRow('筆記', escapeHtml(item.note || ''))}
       ${detailRow('分店', joinNames(item.branch))}
-      ${detailRow('距離', d !== null ? `${d} km` : '')}
+      ${detailRow('距離', d !== null ? `${d} km${item.coordSource === 'auto' ? '（自動定位，可能不準）' : ''}` : '')}
       ${detailRow('來源', sourceUrl ? `<a href="${escapeHtml(sourceUrl)}" target="_blank" rel="noopener noreferrer" class="text-indigo-600 underline break-all">來源連結</a>` : '')}
     </div>
     <div class="flex items-center gap-2 pt-1">
       <button type="button" onclick="togglePurchasedFromDetail('${escapeJsString(item.id)}')"
         class="px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer ${item.purchased ? 'bg-stone-200 text-stone-700' : 'bg-emerald-600 hover:bg-emerald-700 text-white'}">
         ${item.purchased ? '取消已買' : '標記已買'}
+      </button>
+      <button type="button" onclick="relocateItem('${escapeJsString(item.id)}')"
+        class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-white border border-stone-200 hover:bg-stone-100 text-stone-600 transition cursor-pointer">
+        重新定位
       </button>
       ${hasMap ? `<button type="button" onclick="openMapModal('${escapeJsString(item.id)}')"
         class="px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-semibold transition cursor-pointer">地圖</button>` : ''}

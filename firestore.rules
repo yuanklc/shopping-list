@@ -1,0 +1,27 @@
+rules_version = '2';
+
+// shopping-list Firestore rules.
+// Paste into Firebase console > Firestore Database > Rules, then Publish.
+// Personal data: only the owning anonymous user.
+// Shared rooms: any signed-in (anonymous) user who knows the room code.
+// Everything else: denied. Zero-cost Spark plan compatible.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Personal list + group notes
+    match /artifacts/{appId}/users/{uid}/{document=**} {
+      allow read, write: if request.auth != null
+                         && request.auth.uid == uid;
+    }
+
+    // Shared rooms: rooms_{code} and rooms_{code}_notes collections
+    match /artifacts/{appId}/public/data/{collection}/{docId} {
+      allow read, write: if request.auth != null;
+    }
+
+    // Deny everything else
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

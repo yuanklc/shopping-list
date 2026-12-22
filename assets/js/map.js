@@ -1,3 +1,64 @@
+
+// Geocode one item via Nominatim. Query combines brand + branch (a bare
+// branch/brand name matches other branches or HQ), restricted to JP/TW,
+// and among candidates picks the one closest to the active base location.
+// Result is marked coordSource='auto' so the UI can show it was guessed
+// and offer re-locate; existing coordinates are never overwritten here.
+async function geocodeItem(item) {
+  const brand = (item.brand?.ja || item.brand?.zh || '').trim();
+  const branch = (item.branch?.ja || item.branch?.zh || '').trim();
+  const query = (item.mapsQuery || [brand, branch].filter(Boolean).join(' ')).trim();
+  if (!query) return false;
+  try {
+    const res = await fetch(
+      `https://nominatim.openstreetmap.org/search?format=json&limit=5&countrycodes=jp,tw&q=${encodeURIComponent(query)}`,
+      { headers: { 'Accept-Language': 'zh-TW,ja,en' } }
+    );
+    if (!res.ok) return false;
+    const data = await res.json();
+    if (!Array.isArray(data) || data.length === 0) return false;
+    const base = getActiveBaseCoords();
+    const distTo = (lat, lng) => {
+      const R = 6371;
+      const dLat = ((lat - base.lat) * Math.PI) / 180;
+      const dLng = ((lng - base.lng) * Math.PI) / 180;
+      const a = Math.sin(dLat / 2) ** 2 +
+        Math.cos((base.lat * Math.PI) / 180) * Math.cos((lat * Math.PI) / 180) * Math.sin(dLng / 2) ** 2;
+      return 2 * R * Math.asin(Math.sqrt(a));
+    };
+    const candidates = data
+      .map((d) => ({ lat: parseFloat(d.lat), lng: parseFloat(d.lon) }))
+      .filter((c) => !isNaN(c.lat) && !isNaN(c.lng))
+      .sort((a, b) => distTo(a.lat, a.lng) - distTo(b.lat, b.lng));
+    if (candidates.length === 0) return false;
+    item.lat = candidates[0].lat;
+    item.lng = candidates[0].lng;
+    item.coordSource = 'auto';
+    item.coordQuery = query;
+    if (window.cloudSaveItem) window.cloudSaveItem(item);
+    return true;
+  } catch (e) {
+    console.warn('Geocode failed for:', query, e);
+    return false;
+  }
+}
+
+// Clear coordinates and geocode again (for wrong auto-located pins).
+async function relocateItem(id) {
+  const item = items.find((i) => i.id === id);
+  if (!item) return;
+  item.lat = null;
+  item.lng = null;
+  delete item.coordSource;
+  delete item.coordQuery;
+  showToast('正在重新定位...', 'info');
+  const ok = await geocodeItem(item);
+  saveItemsToStorage();
+  renderCards();
+  if (typeof renderItemDetail === 'function') renderItemDetail(item);
+  showToast(ok ? '已重新定位，請確認地圖位置是否正確' : '定位失敗，可在編輯頁手動填座標', ok ? 'success' : 'error');
+}
+
 async function openGroupMapModal(groupId) {
   const group = groupNotes.find((g) => g.id === groupId);
   if (!group) return;
@@ -18,30 +79,12 @@ async function openGroupMapModal(groupId) {
   document.getElementById('map-modal-subtitle').textContent = '正在定位所有地點座標...';
   document.getElementById('map-modal').classList.remove('hidden');
 
-  // 自動幫沒有經緯度的卡片透過 Nominatim（免費免金鑰）補齊座標並存回
+  // 自動幫沒有經緯度的卡片補座標（品牌+分店查詢、限日台、挑離基準站最近者）
   let updatedAny = false;
   for (const it of linkedItems) {
     const hasCoord = it.lat != null && it.lng != null && !isNaN(Number(it.lat)) && !isNaN(Number(it.lng));
     if (hasCoord) continue;
-    const query = (it.mapsQuery || it.branch?.ja || it.branch?.zh || it.brand?.ja || it.brand?.zh || '').trim();
-    if (!query) continue;
-    try {
-      const res = await fetch(
-        `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(query)}`,
-        { headers: { 'Accept-Language': 'zh-TW,ja,en' } }
-      );
-      if (res.ok) {
-        const data = await res.json();
-        if (Array.isArray(data) && data.length > 0 && data[0].lat && data[0].lon) {
-          it.lat = parseFloat(data[0].lat);
-          it.lng = parseFloat(data[0].lon);
-          updatedAny = true;
-          if (window.cloudSaveItem) window.cloudSaveItem(it);
-        }
-      }
-    } catch (e) {
-      console.warn('Auto geocode failed for:', query, e);
-    }
+    if (await geocodeItem(it)) updatedAny = true;
   }
   if (updatedAny) {
     saveItemsToStorage();

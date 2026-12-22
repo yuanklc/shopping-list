@@ -27,7 +27,7 @@
 - 個人：`artifacts/{appId}/users/{uid}/items`、`.../groupNotes`
 - 房間：`artifacts/{appId}/public/data/rooms_{roomCode}`、`rooms_{roomCode}_notes`
 
-換專案或換 appId 等於換一個空資料庫，不會自動搬資料。另外要在 Firebase console 啟用 Anonymous Auth；web apiKey 只是專案識別碼，真正的權限控制是 Firestore security rules，房間資料放在 public 路徑下，rules 要自己確認。
+換專案或換 appId 等於換一個空資料庫，不會自動搬資料。另外要在 Firebase console 啟用 Anonymous Auth；web apiKey 只是專案識別碼，真正的權限控制是 Firestore security rules。**rules 必須用 repo 內的 `firestore.rules`**（個人資料限本人、房間限登入者、其餘拒絕），貼到 Firebase console → Firestore Database → Rules 後發布；全開的預設 rules 等於任何人都能讀寫。
 
 本機端個人清單與每個房間各存一份 localStorage（`shopping_catalog_v1` / `shopping_room_{code}_v1`），加入空房間不會洗掉個人清單。
 

@@ -5,42 +5,59 @@
 // Result is marked coordSource='auto' so the UI can show it was guessed
 // and offer re-locate; existing coordinates are never overwritten here.
 async function geocodeItem(item) {
-  const brand = (item.brand?.ja || item.brand?.zh || '').trim();
-  const branch = (item.branch?.ja || item.branch?.zh || '').trim();
-  const query = (item.mapsQuery || [brand, branch].filter(Boolean).join(' ')).trim();
-  if (!query) return false;
-  try {
-    const res = await fetch(
-      `https://nominatim.openstreetmap.org/search?format=json&limit=5&countrycodes=jp,tw&q=${encodeURIComponent(query)}`,
-      { headers: { 'Accept-Language': 'zh-TW,ja,en' } }
-    );
-    if (!res.ok) return false;
-    const data = await res.json();
-    if (!Array.isArray(data) || data.length === 0) return false;
-    const base = getActiveBaseCoords();
-    const distTo = (lat, lng) => {
-      const R = 6371;
-      const dLat = ((lat - base.lat) * Math.PI) / 180;
-      const dLng = ((lng - base.lng) * Math.PI) / 180;
-      const a = Math.sin(dLat / 2) ** 2 +
-        Math.cos((base.lat * Math.PI) / 180) * Math.cos((lat * Math.PI) / 180) * Math.sin(dLng / 2) ** 2;
-      return 2 * R * Math.asin(Math.sqrt(a));
-    };
-    const candidates = data
-      .map((d) => ({ lat: parseFloat(d.lat), lng: parseFloat(d.lon) }))
-      .filter((c) => !isNaN(c.lat) && !isNaN(c.lng))
-      .sort((a, b) => distTo(a.lat, a.lng) - distTo(b.lat, b.lng));
-    if (candidates.length === 0) return false;
-    item.lat = candidates[0].lat;
-    item.lng = candidates[0].lng;
-    item.coordSource = 'auto';
-    item.coordQuery = query;
-    if (window.cloudSaveItem) window.cloudSaveItem(item);
-    return true;
-  } catch (e) {
-    console.warn('Geocode failed for:', query, e);
-    return false;
+  // Try progressively looser queries: Chinese names often return nothing
+  // from Nominatim, Japanese brand+branch works best.
+  const brandJa = (item.brand?.ja || '').trim();
+  const branchJa = (item.branch?.ja || '').trim();
+  const brandZh = (item.brand?.zh || '').trim();
+  const branchZh = (item.branch?.zh || '').trim();
+  const queries = [
+    item.mapsQuery,
+    [brandJa, branchJa].filter(Boolean).join(' '),
+    branchJa,
+    [brandZh, branchZh].filter(Boolean).join(' '),
+    branchZh,
+    brandJa,
+    brandZh,
+  ].map((q) => (q || '').trim()).filter(Boolean);
+  const uniqueQueries = [...new Set(queries)];
+  if (uniqueQueries.length === 0) return false;
+  const base = getActiveBaseCoords();
+  const distTo = (lat, lng) => {
+    const R = 6371;
+    const dLat = ((lat - base.lat) * Math.PI) / 180;
+    const dLng = ((lng - base.lng) * Math.PI) / 180;
+    const a = Math.sin(dLat / 2) ** 2 +
+      Math.cos((base.lat * Math.PI) / 180) * Math.cos((lat * Math.PI) / 180) * Math.sin(dLng / 2) ** 2;
+    return 2 * R * Math.asin(Math.sqrt(a));
+  };
+  for (const query of uniqueQueries) {
+    try {
+      const res = await fetch(
+        `https://nominatim.openstreetmap.org/search?format=json&limit=5&countrycodes=jp,tw&q=${encodeURIComponent(query)}`,
+        { headers: { 'Accept-Language': 'zh-TW,ja,en' } }
+      );
+      if (!res.ok) continue;
+      const data = await res.json();
+      if (!Array.isArray(data) || data.length === 0) continue;
+      const candidates = data
+        .map((d) => ({ lat: parseFloat(d.lat), lng: parseFloat(d.lon) }))
+        .filter((c) => !isNaN(c.lat) && !isNaN(c.lng))
+        .sort((a, b) => distTo(a.lat, a.lng) - distTo(b.lat, b.lng));
+      if (candidates.length === 0) continue;
+      item.lat = candidates[0].lat;
+      item.lng = candidates[0].lng;
+      item.coordSource = 'auto';
+      item.coordQuery = query;
+      if (window.cloudSaveItem) window.cloudSaveItem(item);
+      return true;
+    } catch (e) {
+      console.warn('Geocode failed for:', query, e);
+    }
+    // Nominatim usage policy: max 1 request/second
+    await new Promise((r) => setTimeout(r, 1100));
   }
+  return false;
 }
 
 // Clear coordinates and geocode again (for wrong auto-located pins).

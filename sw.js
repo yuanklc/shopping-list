@@ -1,22 +1,22 @@
 // Network-first for same-origin GETs: online users always get fresh code,
 // the cache only serves as an offline fallback for the app shell.
-const CACHE = 'shopping-list-v7';
+const CACHE = 'shopping-list-v8';
 const SHELL = [
   './',
   'index.html',
   'manifest.webmanifest',
   'assets/icon.svg',
-  'assets/css/main.css?v=20261223f',
-  'assets/js/firebase-config.js?v=20261223f',
-  'assets/js/utils.js?v=20261223f',
-  'assets/js/state.js?v=20261223f',
-  'assets/js/cards.js?v=20261223f',
-  'assets/js/notes.js?v=20261223f',
-  'assets/js/map.js?v=20261223f',
-  'assets/js/editor.js?v=20261223f',
-  'assets/js/share.js?v=20261223f',
-  'assets/js/app.js?v=20261223f',
-  'assets/js/firebase-sync.js?v=20261223f',
+  'assets/css/main.css?v=20261223g',
+  'assets/js/firebase-config.js?v=20261223g',
+  'assets/js/utils.js?v=20261223g',
+  'assets/js/state.js?v=20261223g',
+  'assets/js/cards.js?v=20261223g',
+  'assets/js/notes.js?v=20261223g',
+  'assets/js/map.js?v=20261223g',
+  'assets/js/editor.js?v=20261223g',
+  'assets/js/share.js?v=20261223g',
+  'assets/js/app.js?v=20261223g',
+  'assets/js/firebase-sync.js?v=20261223g',
 ];
 
 self.addEventListener('install', (event) => {
